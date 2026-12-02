@@ -119,6 +119,7 @@
     if (f.type === "list") return (a.flagged || []).length || Number(a.missing) > 0 ? "" : "marque itens errados ou quantos faltam";
     if (f.type === "number") return "value" in a && a.value !== f.value ? "" : "digite o número correto (vazio = não informado)";
     if (f.type === "present") return "";  // incorrect = this level/trait is not in the paper
+    if (f.type === "absent") return "";   // incorrect = the paper does have this level
     if (f.type === "missed") return (a.ticked || []).length || Number(a.other) > 0 ? "" : "marque o que faltou";
     return a.error ? "" : "escolha o tipo de erro";
   }
@@ -272,6 +273,7 @@
         ${d.evidence ? `<div class="evidence">“${hx(d.evidence)}”</div>` : ""}</li>`).join("");
       return `<span class="yes-tag">sim</span>${det ? `<ul class="vals">${det}</ul>` : ""}`;
     }
+    if (f.type === "absent") return '<span class="no-tag">não</span>';
     if (f.type === "missed") {
       return f.options.length ? `<span class="muted">O modelo disse "não" para: ${f.options.map((o) => esc(o[1])).join(" · ")}</span>`
         : '<span class="muted">O modelo marcou todos.</span>';
@@ -332,7 +334,8 @@
           <div class="verdicts">${(f.type === "missed" ? MISSED_VERDICTS : VERDICTS).map(([v, l]) =>
             `<button type="button" class="v ${v}${a.verdict === v ? " sel" : ""}" data-ex="${esc(f.key)}" data-val="${v}">${l}</button>`).join("")}</div>
           ${a.verdict === "incorrect" && f.type === "present" ? `<div class="muted small">incorreto = não está no artigo</div>` : ""}
-          ${a.verdict === "incorrect" && f.type !== "present" ? `<div class="fix${gap ? " need" : ""}">${renderCorrection(f, a)}
+          ${a.verdict === "incorrect" && f.type === "absent" ? `<div class="muted small">incorreto = o artigo tem este nível</div>` : ""}
+          ${a.verdict === "incorrect" && f.type !== "present" && f.type !== "absent" ? `<div class="fix${gap ? " need" : ""}">${renderCorrection(f, a)}
             ${gap ? `<div class="gap">Falta: ${gap}.</div>` : ""}</div>` : ""}
           <input type="text" class="note" data-note="${esc(f.key)}" placeholder="observação (opcional, não entra nas contas)" value="${esc(a.note || "")}">
         </div>

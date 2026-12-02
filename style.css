@@ -166,3 +166,4 @@ h3.group { margin: 18px 0 2px; padding-top: 10px; border-top: 2px solid var(--li
 .vals .evidence { margin: 2px 0 6px; }
 .vals li .gap { margin: 0 0 6px; }
 .context-box { background: var(--soft); border-radius: 8px; padding: 8px 10px; margin: 6px 0 4px; font-size: 14px; }
+.no-tag { display: inline-block; font-size: 12px; font-weight: 700; color: var(--na); background: var(--na-soft); border-radius: 4px; padding: 0 6px; }
