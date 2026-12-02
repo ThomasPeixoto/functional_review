@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Validação RevFD</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <strong>Validação do piloto</strong>
+      <span class="muted">Abordagem funcional · peixes recifais · Atlântico Ocidental</span>
+    </div>
+    <nav class="tabs" id="tabs">
+      <button data-tab="screening">Triagem cega <span class="count" id="c-screening"></span></button>
+      <button data-tab="extraction">Extração <span class="count" id="c-extraction"></span></button>
+      <button data-tab="relationships">Relações <span class="count" id="c-relationships"></span></button>
+      <button data-tab="agreement">Concordância</button>
+    </nav>
+    <div class="actions">
+      <span class="reviewer" id="reviewer-chip"></span>
+      <button class="ghost" id="btn-guide">Guia</button>
+      <button class="ghost" id="btn-import">Importar</button>
+      <button id="btn-export">Exportar respostas</button>
+      <input type="file" id="file-import" accept="application/json" hidden>
+    </div>
+  </header>
+
+  <main id="view"></main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <dialog id="login">
+    <form method="dialog" id="login-form">
+      <h2>Quem está validando?</h2>
+      <p class="muted">As respostas ficam salvas neste navegador, separadas por nome. Ao terminar, use
+        <b>Exportar respostas</b> e envie o arquivo .json.</p>
+      <label for="login-select">Revisor já registrado neste navegador</label>
+      <select id="login-select"></select>
+      <label for="login-name">ou um nome novo</label>
+      <input id="login-name" type="text" placeholder="ex.: Thomas" autocomplete="off">
+      <div class="row-end"><button type="submit" id="login-ok">Entrar</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="guide">
+    <form method="dialog">
+      <h2>Guia</h2>
+      <ol>
+        <li><b>Triagem cega primeiro.</b> Leia título e abstract e responda sem consultar as outras abas.
+          As respostas do modelo ficam escondidas, e a concordância só aparece quando os 100 estiverem respondidos.
+          <ul>
+            <li><b>Atlântico Ocidental:</b> Caribe para o sul, incluindo as ilhas oceânicas brasileiras. Flórida e Bermudas ficam fora; o Golfo do México conta, provisoriamente.</li>
+            <li><b>Funcional:</b> qualquer abordagem, da mais ampla à mais restrita: grupo trófico ou dieta, atributos, métrica de DF, função medida, papel funcional discutido.</li>
+          </ul>
+        </li>
+        <li><b>Extração:</b> abra o artigo pelo DOI e compare cada campo com o valor do modelo.
+          <b>correto</b> = certo e completo · <b>parcial</b> = certo mas incompleto ou impreciso · <b>errado</b> · <b>não dá</b> = o artigo não permite decidir.
+          Em parcial ou errado, escreva o valor certo. Comece pela <b>rodada 1</b> (15 artigos).</li>
+        <li><b>Relações:</b> confira preditor, resposta, direção e significância contra o trecho e o artigo.</li>
+      </ol>
+      <p><b>Atalhos:</b> <kbd>Ctrl</kbd>+<kbd>←</kbd>/<kbd>→</kbd> navega · <kbd>Ctrl</kbd>+<kbd>Enter</kbd> salva e avança ·
+        na triagem, <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> = Atlântico Ocidental sim/não/incerto e <kbd>7</kbd><kbd>8</kbd><kbd>9</kbd> = funcional sim/não/incerto.</p>
+      <p class="muted">Nada sai deste navegador até você exportar. Limpar os dados do navegador apaga as respostas não exportadas.</p>
+      <div class="row-end"><button>Fechar</button></div>
+    </form>
+  </dialog>
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

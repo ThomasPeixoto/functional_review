@@ -1,0 +1,19 @@
+# Validação do piloto (app estático)
+
+App para validar a triagem e a extração feitas pelo agy no piloto da revisão sobre abordagem funcional em peixes recifais do Atlântico Ocidental. É HTML + JS puro, sem servidor e sem dependências: abre direto no navegador ou pelo GitHub Pages.
+
+## Como usar
+1. Abra `index.html` (ou o link do GitHub Pages) e entre com seu nome.
+2. **Triagem cega (100 abstracts) primeiro.** As respostas do modelo ficam escondidas, e a concordância só aparece quando os 100 estiverem respondidos.
+3. **Extração:** 48 artigos × 15 campos; comece pela rodada 1 (15 artigos). **Relações:** 60 relações sorteadas.
+4. As respostas ficam salvas **neste navegador**. Ao terminar (ou para continuar em outro computador), clique em **Exportar respostas** e envie o `.json`. **Importar** carrega um `.json` exportado antes.
+
+Atalhos: `Ctrl+←/→` navega, `Ctrl+Enter` salva e avança. Na triagem, `1/2/3` responde Atlântico Ocidental sim/não/incerto e `7/8/9` responde funcional sim/não/incerto.
+
+## Publicar no GitHub Pages
+Suba só esta pasta (`index.html`, `app.js`, `style.css`, `data.js`) num repositório e ative **Settings → Pages → Deploy from branch** (raiz). O `data.js` traz metadados, abstracts (como o OpenAlex distribui) e os trechos curtos citados pelo modelo. Não traz PDFs nem texto completo.
+Pages a partir de repositório privado exige plano pago do GitHub. Num repositório público, o conteúdo de `data.js` fica visível para qualquer pessoa.
+
+## Regerar e juntar
+- `python3 scripts/13_build_validation_app.py` regera `data.js` com os mesmos itens da planilha `validation_pilot.xlsx`. A versão muda com a data, e o app avisa ao importar respostas de outra versão.
+- Coloque os `.json` exportados em `validation/responses/` e rode `python3 scripts/14_merge_validation.py`. Saem tabelas e o `summary.md` em `validation/results/`, com o kappa de cada revisor contra o modelo, o kappa entre revisores e a acurácia por campo.
