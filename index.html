@@ -5,7 +5,7 @@
   <meta http-equiv="Cache-Control" content="no-cache">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Validação RevFD</title>
-  <link rel="stylesheet" href="style.css?v=v3-202612021506">
+  <link rel="stylesheet" href="style.css?v=v3-202612021512">
 </head>
 <body>
   <header class="topbar">
@@ -60,7 +60,8 @@
         <li><b>Extração:</b> abra o artigo pelo DOI e confira cada item. Comece pela <b>rodada 1</b> (15 artigos).
           <b>correto</b> · <b>incorreto</b> · <b>não dá para saber</b> (o artigo não permite decidir). Cada valor vem com o trecho que o modelo citou; "sem trecho" é suspeito.
           <ul>
-            <li><b>Níveis funcionais:</b> os 7 aparecem sempre, com a resposta do modelo (sim/não). Incorreto em "sim" = não está no artigo; incorreto em "não" = o artigo tem o nível.</li>
+            <li><b>Níveis funcionais:</b> os 7 aparecem sempre, com a resposta do modelo (sim/não). Incorreto em "sim" = não está no artigo; incorreto em "não" = o artigo tem o nível.
+              Num nível "sim" correto, cada item citado (grupo trófico, métrica, processo…) tem o seu próprio veredito.</li>
             <li><b>Atributos</b> aparecem só quando o modelo disse "sim" (incorreto = não está no artigo). No fim, <b>faltou algum atributo?</b> lista os que o modelo disse "não": marque os que o artigo usa.</li>
             <li>Uma categoria: escolha a correta (borda tracejada = resposta do modelo). Várias categorias: ajuste as caixas. Número: digite o certo.</li>
             <li>O achado principal aparece só como contexto e não é validado.</li>
@@ -75,8 +76,8 @@
     </form>
   </dialog>
 
-  <script src="data.js?v=v3-202612021506"></script>
-  <script src="highlight.js?v=v3-202612021506"></script>
-  <script src="app.js?v=v3-202612021506"></script>
+  <script src="data.js?v=v3-202612021512"></script>
+  <script src="highlight.js?v=v3-202612021512"></script>
+  <script src="app.js?v=v3-202612021512"></script>
 </body>
 </html>

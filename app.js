@@ -126,8 +126,13 @@
   function fieldDone(pid, key) {
     const a = answers.extraction[pid + "|" + key];
     if (!a || !a.verdict) return false;
+    const f = findField(pid, key);
+    if (f.type === "present" && a.verdict === "correct" && (f.details || []).length) {
+      const dv = a.details || {};
+      return f.details.every((_, i) => dv[i]);
+    }
     if (a.verdict !== "incorrect") return true;
-    return !correctionGap(findField(pid, key), a);
+    return !correctionGap(f, a);
   }
   function papersInRound() {
     const max = ui.round === "all" ? 3 : Number(ui.round);
@@ -268,11 +273,7 @@
       if (!f.value.length) return empty;
       return `<ul class="vals">${f.value.map((v) => `<li>${hx(nice(v))}</li>`).join("")}</ul>`;
     }
-    if (f.type === "present") {
-      const det = (f.details || []).map((d) => `<li>${hx(d.text)}
-        ${d.evidence ? `<div class="evidence">“${hx(d.evidence)}”</div>` : ""}</li>`).join("");
-      return `<span class="yes-tag">sim</span>${det ? `<ul class="vals">${det}</ul>` : ""}`;
-    }
+    if (f.type === "present") return '<span class="yes-tag">sim</span>';
     if (f.type === "absent") return '<span class="no-tag">não</span>';
     if (f.type === "missed") {
       return f.options.length ? `<span class="muted">O modelo disse "não" para: ${f.options.map((o) => esc(o[1])).join(" · ")}</span>`
@@ -321,6 +322,25 @@
         `<button type="button" class="choice${a.error === v ? " sel" : ""}" data-fix-text="${k}" data-val="${v}">${l}</button>`).join("")}</div>`;
   }
 
+  // each item listed under a "yes" level (group, metric, process...) gets its own verdict
+  function renderDetails(f, a) {
+    const dv = a.details || {};
+    const pending = a.verdict === "correct" && f.details.some((_, i) => !dv[i]);
+    return `<div class="details${pending ? " need" : ""}">
+      <div class="muted small">Itens citados pelo modelo: avalie cada um</div>
+      ${f.details.map((d, i) => `<div class="detail">
+        <div>${hx(d.text)}</div>
+        ${!d.evidence ? '<div class="gap">sem trecho</div>'
+          : (d.evidence === f.evidence || (i > 0 && d.evidence === f.details[i - 1].evidence))
+            ? '<div class="muted small">mesmo trecho acima</div>'
+            : `<div class="evidence">“${hx(d.evidence)}”</div>`}
+        <div class="verdicts">${VERDICTS.map(([v, l]) =>
+          `<button type="button" class="v ${v}${dv[i] === v ? " sel" : ""}" data-det="${esc(f.key)}" data-i="${i}" data-val="${v}">${l}</button>`).join("")}</div>
+      </div>`).join("")}
+      ${pending ? '<div class="gap">Falta: avaliar cada item.</div>' : ""}
+    </div>`;
+  }
+
   function renderField(p, f) {
     const a = answers.extraction[p.id + "|" + f.key] || {};
     const gap = a.verdict === "incorrect" ? correctionGap(f, a) : "";
@@ -334,6 +354,7 @@
           <div class="verdicts">${(f.type === "missed" ? MISSED_VERDICTS : VERDICTS).map(([v, l]) =>
             `<button type="button" class="v ${v}${a.verdict === v ? " sel" : ""}" data-ex="${esc(f.key)}" data-val="${v}">${l}</button>`).join("")}</div>
           ${a.verdict === "incorrect" && f.type === "present" ? `<div class="muted small">incorreto = não está no artigo</div>` : ""}
+          ${f.type === "present" && (f.details || []).length && a.verdict !== "incorrect" ? renderDetails(f, a) : ""}
           ${a.verdict === "incorrect" && f.type === "absent" ? `<div class="muted small">incorreto = o artigo tem este nível</div>` : ""}
           ${a.verdict === "incorrect" && f.type !== "present" && f.type !== "absent" ? `<div class="fix${gap ? " need" : ""}">${renderCorrection(f, a)}
             ${gap ? `<div class="gap">Falta: ${gap}.</div>` : ""}</div>` : ""}
@@ -521,6 +542,12 @@
       const a = answers.extraction[key] || {};
       a.verdict = t.dataset.val; a.at = new Date().toISOString();
       answers.extraction[key] = a; persist(); render(true); return;
+    }
+    if (t.dataset.det) {
+      const a = exAnswer(t.dataset.det);
+      a.details = a.details || {};
+      a.details[t.dataset.i] = t.dataset.val;
+      persist(); render(true); return;
     }
     if (t.dataset.fixSingle || t.dataset.fixText) {
       const k = t.dataset.fixSingle || t.dataset.fixText, a = exAnswer(k);
