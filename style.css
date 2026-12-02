@@ -85,11 +85,21 @@ h3 { margin: 0 0 6px; font-size: 15px; }
 .verdicts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .v { border: 1px solid var(--line); background: var(--panel); color: var(--text); border-radius: 6px; padding: 3px 10px; font-size: 13px; }
 .v.sel.correct { background: var(--ok-soft); border-color: var(--ok); color: var(--ok); font-weight: 600; }
-.v.sel.partial { background: var(--part-soft); border-color: var(--part); color: var(--part); font-weight: 600; }
-.v.sel.wrong { background: var(--bad-soft); border-color: var(--bad); color: var(--bad); font-weight: 600; }
+.v.sel.incorrect { background: var(--bad-soft); border-color: var(--bad); color: var(--bad); font-weight: 600; }
 .v.sel.cant_tell { background: var(--na-soft); border-color: var(--na); color: var(--na); font-weight: 600; }
-.fix { margin-top: 6px; }
-.fix.need input { border-color: var(--bad); }
+.fix { margin-top: 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--soft); }
+.fix.need { border-color: var(--bad); }
+.fix label.muted { display: block; font-size: 13px; margin-bottom: 4px; }
+.gap { color: var(--bad); font-size: 13px; margin-top: 6px; }
+.choice.model { border-style: dashed; }
+.checks.one { grid-template-columns: 1fr; }
+.num-in { width: 90px; font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; }
+.note { margin-top: 8px; font-size: 13px; }
+.relpart { margin: 4px 0 6px; }
+.relpart > label { display: flex; gap: 6px; align-items: baseline; flex-wrap: wrap; }
+.relpart .choices { margin: 4px 0 0 22px; }
+.vals { margin: 0; padding-left: 18px; }
+.small { font-size: 12px; font-weight: 400; }
 
 .progress { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; margin: 6px 0 12px; }
 .progress > div { height: 100%; background: var(--accent); }

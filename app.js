@@ -17,8 +17,21 @@
     ["redundancy_or_vulnerability", "redundância / vulnerabilidade"],
   ];
   const YNU = [["yes", "sim"], ["no", "não"], ["unclear", "incerto"]];
-  const VERDICTS = [["correct", "correto"], ["partial", "parcial"], ["wrong", "errado"], ["cant_tell", "não dá"]];
-  const NEEDS_FIX = new Set(["partial", "wrong"]);
+  // Structured verdicts: "incorrect" always asks for a structured correction, never free text,
+  // so answers from different reviewers can be compared.
+  const VERDICTS = [["correct", "correto"], ["incorrect", "incorreto"], ["cant_tell", "não dá para saber"]];
+  const TEXT_ERRORS = [
+    ["not_functional", "não é um achado funcional"],
+    ["not_main", "não é o achado principal"],
+    ["distorted", "exagera ou distorce o resultado"],
+    ["contradicts", "contradiz o artigo"],
+  ];
+  const REL_PARTS = [
+    ["predictor", "preditor", false], ["response", "resposta", false],
+    ["response_type", "tipo de resposta", true], ["direction", "direção", true],
+    ["significance", "significância", true], ["scale", "escala", true],
+  ];
+  const nice = (code) => String(code).replace(/_/g, " ");
 
   // ---------------- state ----------------
   let reviewer = null;
@@ -85,13 +98,26 @@
     const s = DATA.screening.filter((x) => answers.screening[x.id]).length;
     const ePapers = papersInRound();
     const eTotal = ePapers.reduce((a, p) => a + p.fields.length, 0);
-    const eDone = ePapers.reduce((a, p) => a + p.fields.filter((f) => fieldDone(p.id, f.field)).length, 0);
-    const r = DATA.relationships.filter((x) => answers.relationships[x.n]?.verdict).length;
+    const eDone = ePapers.reduce((a, p) => a + p.fields.filter((f) => fieldDone(p.id, f.key)).length, 0);
+    const r = DATA.relationships.filter((x) => relDone(x.n)).length;
     return { s, eDone, eTotal, r };
   }
-  function fieldDone(pid, field) {
-    const a = answers.extraction[pid + "|" + field];
-    return !!(a && a.verdict && (!NEEDS_FIX.has(a.verdict) || (a.fix || "").trim()));
+  function findField(pid, key) {
+    return DATA.papers.find((p) => p.id === pid).fields.find((f) => f.key === key);
+  }
+  const sameSet = (a, b) => a.length === b.length && a.every((x) => b.includes(x));
+  // Is the correction of an "incorrect" answer complete? Returns "" if so, or what is missing.
+  function correctionGap(f, a) {
+    if (f.type === "single") return a.value && a.value !== f.value ? "" : "escolha o valor correto";
+    if (f.type === "multi") return a.set && !sameSet(a.set, f.value) ? "" : "marque o conjunto correto";
+    if (f.type === "list") return (a.flagged || []).length || Number(a.missing) > 0 ? "" : "marque itens errados ou quantos faltam";
+    return a.error ? "" : "escolha o tipo de erro";
+  }
+  function fieldDone(pid, key) {
+    const a = answers.extraction[pid + "|" + key];
+    if (!a || !a.verdict) return false;
+    if (a.verdict !== "incorrect") return true;
+    return !correctionGap(findField(pid, key), a);
   }
   function papersInRound() {
     const max = ui.round === "all" ? 3 : Number(ui.round);
@@ -105,7 +131,8 @@
   }
 
   // ---------------- render ----------------
-  function render() {
+  function render(keepScroll) {
+    const y = window.scrollY;
     document.querySelectorAll("#tabs button").forEach((b) => b.classList.toggle("active", b.dataset.tab === ui.tab));
     updateCounts();
     const view = $("#view");
@@ -113,7 +140,7 @@
     else if (ui.tab === "extraction") view.innerHTML = renderExtraction();
     else if (ui.tab === "relationships") view.innerHTML = renderRelationship();
     else view.innerHTML = renderAgreement();
-    window.scrollTo({ top: 0 });
+    window.scrollTo({ top: keepScroll ? y : 0 });
   }
 
   function choiceRow(name, options, current) {
@@ -178,26 +205,10 @@
     const p = papers[ui.pIdx];
     const c = counts();
     const opts = papers.map((x, i) => {
-      const done = x.fields.every((f) => fieldDone(x.id, f.field));
+      const done = x.fields.every((f) => fieldDone(x.id, f.key));
       return `<option value="${i}"${i === ui.pIdx ? " selected" : ""}>${done ? "✓ " : ""}${i + 1}. ${esc(x.title.slice(0, 80))}</option>`;
     }).join("");
-    const fields = p.fields.map((f) => {
-      const a = answers.extraction[p.id + "|" + f.field] || {};
-      const need = NEEDS_FIX.has(a.verdict) && !(a.fix || "").trim();
-      return `
-        <div class="field">
-          <div class="label">${esc(f.field)}</div>
-          <div>
-            <div class="value">${esc(f.value) || '<span class="muted">(vazio)</span>'}</div>
-            ${f.evidence ? `<div class="evidence">“${esc(f.evidence)}”</div>` : ""}
-            <div class="verdicts">${VERDICTS.map(([v, l]) =>
-              `<button type="button" class="v ${v}${a.verdict === v ? " sel" : ""}" data-ex="${esc(f.field)}" data-val="${v}">${l}</button>`).join("")}</div>
-            <div class="fix${need ? " need" : ""}"${NEEDS_FIX.has(a.verdict) || a.fix ? "" : " hidden"}>
-              <input type="text" data-fix="${esc(f.field)}" placeholder="valor correto (obrigatório em parcial/errado)" value="${esc(a.fix || "")}">
-            </div>
-          </div>
-        </div>`;
-    }).join("");
+    const fields = p.fields.map((f) => renderField(p, f)).join("");
     return `
       <div class="navbar">
         <div class="left">
@@ -224,6 +235,64 @@
       </div>`;
   }
   function currentPaper() { return papersInRound()[ui.pIdx]; }
+  function exAnswer(k) {
+    const key = currentPaper().id + "|" + k;
+    return (answers.extraction[key] = answers.extraction[key] || {});
+  }
+
+  function showValue(f) {
+    if (f.type === "multi" || f.type === "list") {
+      if (!f.value.length) return '<span class="muted">(vazio)</span>';
+      return `<ul class="vals">${f.value.map((v) => `<li>${esc(f.type === "multi" ? nice(v) : v)}</li>`).join("")}</ul>`;
+    }
+    return f.value ? esc(f.type === "single" ? nice(f.value) : f.value) : '<span class="muted">(vazio)</span>';
+  }
+
+  function renderCorrection(f, a) {
+    const k = esc(f.key);
+    if (f.type === "single") {
+      return `<label class="muted">Valor correto</label>
+        <div class="choices">${f.options.map((o) =>
+          `<button type="button" class="choice${a.value === o ? " sel" : ""}${o === f.value ? " model" : ""}" data-fix-single="${k}" data-val="${esc(o)}">${esc(nice(o))}</button>`).join("")}</div>`;
+    }
+    if (f.type === "multi") {
+      const set = a.set || f.value;
+      return `<label class="muted">Marque o conjunto correto (vem marcado o que o modelo disse)</label>
+        <div class="checks">${f.options.map((o) =>
+          `<label><input type="checkbox" data-fix-multi="${k}" value="${esc(o)}"${set.includes(o) ? " checked" : ""}> ${esc(nice(o))}</label>`).join("")}</div>`;
+    }
+    if (f.type === "list") {
+      const flagged = a.flagged || [];
+      return `<label class="muted">Marque os itens que NÃO estão no artigo (ou estão errados)</label>
+        <div class="checks one">${f.value.map((v, i) =>
+          `<label><input type="checkbox" data-fix-list="${k}" value="${i}"${flagged.includes(i) ? " checked" : ""}> ${esc(v)}</label>`).join("") ||
+          '<span class="muted">o modelo não listou nenhum item</span>'}</div>
+        <label class="muted" style="margin-top:6px">Quantos itens o modelo deixou de fora?</label>
+        <input type="number" min="0" step="1" class="num-in" data-fix-missing="${k}" value="${esc(a.missing ?? 0)}">`;
+    }
+    return `<label class="muted">Tipo de erro</label>
+      <div class="choices">${TEXT_ERRORS.map(([v, l]) =>
+        `<button type="button" class="choice${a.error === v ? " sel" : ""}" data-fix-text="${k}" data-val="${v}">${l}</button>`).join("")}</div>`;
+  }
+
+  function renderField(p, f) {
+    const a = answers.extraction[p.id + "|" + f.key] || {};
+    const gap = a.verdict === "incorrect" ? correctionGap(f, a) : "";
+    return `
+      <div class="field" id="f-${esc(f.key)}">
+        <div class="label">${esc(f.label)}<div class="muted small">${esc(f.key)}</div></div>
+        <div>
+          <div class="value">${showValue(f)}</div>
+          ${f.context ? `<div class="muted small">${esc(f.context)}</div>` : ""}
+          ${f.evidence ? `<div class="evidence">“${esc(f.evidence)}”</div>` : ""}
+          <div class="verdicts">${VERDICTS.map(([v, l]) =>
+            `<button type="button" class="v ${v}${a.verdict === v ? " sel" : ""}" data-ex="${esc(f.key)}" data-val="${v}">${l}</button>`).join("")}</div>
+          ${a.verdict === "incorrect" ? `<div class="fix${gap ? " need" : ""}">${renderCorrection(f, a)}
+            ${gap ? `<div class="gap">Falta: ${gap}.</div>` : ""}</div>` : ""}
+          <input type="text" class="note" data-note="${esc(f.key)}" placeholder="observação (opcional, não entra nas contas)" value="${esc(a.note || "")}">
+        </div>
+      </div>`;
+  }
 
   // --- relationships
   function renderRelationship() {
@@ -245,8 +314,8 @@
         <div class="question">Veredito</div>
         <div class="verdicts">${VERDICTS.map(([v, l]) =>
           `<button type="button" class="v ${v}${a.verdict === v ? " sel" : ""}" data-rel="${r.n}" data-val="${v}">${l}</button>`).join("")}</div>
-        <div class="question">Correção <span class="muted">(obrigatória em parcial/errado)</span></div>
-        <input type="text" id="r-fix" value="${esc(a.fix || "")}" placeholder="o que está errado e o valor certo">
+        ${a.verdict === "incorrect" ? renderRelCorrection(r, a) : ""}
+        <input type="text" class="note" id="r-note" value="${esc(a.note || "")}" placeholder="observação (opcional, não entra nas contas)">
       </div>
       <div class="navbar">
         <div class="left"><button class="ghost" data-nav="r-prev"${ui.rIdx === 0 ? " disabled" : ""}>◀ Anterior</button>
@@ -254,12 +323,42 @@
         <div class="right"><button data-nav="r-save">Salvar &amp; avançar ▶</button></div>
       </div>`;
   }
+  // a.wrong = {part: true (free parts) | "correct value" (categorical parts)}
+  function relGap(r, a) {
+    const wrong = a.wrong || {};
+    const parts = Object.keys(wrong);
+    if (!parts.length) return "marque qual parte está errada";
+    const enumParts = new Set(REL_PARTS.filter((x) => x[2]).map((x) => x[0]));
+    const noValue = parts.filter((k) => enumParts.has(k) && (wrong[k] === true || wrong[k] === r[k]));
+    const label = (k) => REL_PARTS.find((x) => x[0] === k)[1];
+    return noValue.length ? "escolha o valor correto de: " + noValue.map(label).join(", ") : "";
+  }
+  function relDone(n) {
+    const a = answers.relationships[n];
+    if (!a || !a.verdict) return false;
+    return a.verdict !== "incorrect" || !relGap(DATA.relationships.find((x) => x.n === n), a);
+  }
+  function renderRelCorrection(r, a) {
+    const wrong = a.wrong || {};
+    const gap = relGap(r, a);
+    return `<div class="fix${gap ? " need" : ""}">
+      <label class="muted">Quais partes estão erradas?</label>
+      ${REL_PARTS.map(([k, label, isEnum]) => `
+        <div class="relpart">
+          <label><input type="checkbox" data-rel-part="${k}"${k in wrong ? " checked" : ""}> ${label}:
+            <span class="muted">${esc(nice(r[k]))}</span></label>
+          ${isEnum && k in wrong ? `<div class="choices">${DATA.rel_enums[k].map((o) =>
+            `<button type="button" class="choice${wrong[k] === o ? " sel" : ""}" data-rel-val="${k}" data-val="${esc(o)}">${esc(nice(o))}</button>`).join("")}</div>` : ""}
+        </div>`).join("")}
+      ${gap ? `<div class="gap">Falta: ${gap}.</div>` : ""}
+    </div>`;
+  }
   function saveRelationship() {
     const r = DATA.relationships[ui.rIdx];
     const a = answers.relationships[r.n] || {};
-    a.fix = $("#r-fix").value;
+    a.note = $("#r-note").value;
     if (!a.verdict) { toast("Escolha um veredito. Nada foi gravado.", true); return false; }
-    if (NEEDS_FIX.has(a.verdict) && !a.fix.trim()) { toast("Em parcial/errado, escreva a correção.", true); return false; }
+    if (a.verdict === "incorrect" && relGap(r, a)) { toast("Falta: " + relGap(r, a) + ".", true); return false; }
     a.at = new Date().toISOString();
     answers.relationships[r.n] = a;
     persist();
@@ -306,34 +405,41 @@
           <td>${x.s.wa} / ${x.s.functional}</td><td>${esc(x.m.regions.join(", "))} / ${x.m.functional}</td></tr>`).join("")}</table>`;
     }
 
-    const fields = DATA.papers[0].fields.map((f) => f.field);
-    const tally = (pairs) => {
-      const t = { correct: 0, partial: 0, wrong: 0, cant_tell: 0 };
-      pairs.forEach((v) => { if (v && t[v] !== undefined) t[v]++; });
-      const judged = t.correct + t.partial + t.wrong;
+    const fields = DATA.papers[0].fields;
+    const tally = (list) => {
+      const t = { correct: 0, incorrect: 0, cant_tell: 0 };
+      list.forEach((v) => { if (v && t[v] !== undefined) t[v]++; });
+      const judged = t.correct + t.incorrect;
       return { ...t, acc: judged ? t.correct / judged : null };
     };
-    const rows = fields.map((fld) => {
-      const t = tally(DATA.papers.map((p) => (answers.extraction[p.id + "|" + fld] || {}).verdict));
-      return `<tr><td>${esc(fld)}</td><td class="num">${t.correct}</td><td class="num">${t.partial}</td>
-        <td class="num">${t.wrong}</td><td class="num">${t.cant_tell}</td><td class="num">${pct(t.acc)}</td></tr>`;
+    const doneVerdict = (p, f) => fieldDone(p.id, f.key) ? answers.extraction[p.id + "|" + f.key].verdict : null;
+    const rows = fields.map((f) => {
+      const t = tally(DATA.papers.map((p) => doneVerdict(p, f)));
+      return `<tr><td>${esc(f.label)}</td><td class="num">${t.correct}</td><td class="num">${t.incorrect}</td>
+        <td class="num">${t.cant_tell}</td><td class="num">${pct(t.acc)}</td></tr>`;
     }).join("");
-    const all = tally(Object.values(answers.extraction).map((x) => x.verdict));
-    const rel = tally(Object.values(answers.relationships).map((x) => x.verdict));
+    const all = tally(DATA.papers.flatMap((p) => p.fields.map((f) => doneVerdict(p, f))));
+    const rel = tally(DATA.relationships.map((r) => relDone(r.n) ? answers.relationships[r.n].verdict : null));
+    const relParts = {};
+    DATA.relationships.forEach((r) => {
+      const a = answers.relationships[r.n];
+      if (a && a.verdict === "incorrect" && relDone(r.n)) Object.keys(a.wrong).forEach((k) => { relParts[k] = (relParts[k] || 0) + 1; });
+    });
     return `
       <div class="card"><h2>Triagem cega</h2>${screening}</div>
       <div class="card"><h2>Extração: acurácia por campo</h2>
-        <p class="muted">% correto = correto / (correto + parcial + errado); "não dá" fica fora.</p>
-        <table><tr><th>campo</th><th class="num">correto</th><th class="num">parcial</th><th class="num">errado</th><th class="num">não dá</th><th class="num">% correto</th></tr>
+        <p class="muted">% correto = correto / (correto + incorreto); "não dá para saber" fica fora. Só entram itens com a correção completa.</p>
+        <table><tr><th>campo</th><th class="num">correto</th><th class="num">incorreto</th><th class="num">não dá</th><th class="num">% correto</th></tr>
         ${rows}
-        <tr><th>todos</th><th class="num">${all.correct}</th><th class="num">${all.partial}</th><th class="num">${all.wrong}</th><th class="num">${all.cant_tell}</th><th class="num">${pct(all.acc)}</th></tr></table>
+        <tr><th>todos</th><th class="num">${all.correct}</th><th class="num">${all.incorrect}</th><th class="num">${all.cant_tell}</th><th class="num">${pct(all.acc)}</th></tr></table>
       </div>
       <div class="card"><h2>Relações</h2>
         <div class="stats">
           <div class="stat"><div class="muted">conferidas</div><div class="big">${c.r}/${DATA.relationships.length}</div></div>
           <div class="stat"><div class="muted">% correto</div><div class="big">${pct(rel.acc)}</div></div>
-          <div class="stat"><div class="muted">parcial / errado</div><div class="big">${rel.partial} / ${rel.wrong}</div></div>
+          <div class="stat"><div class="muted">incorretas</div><div class="big">${rel.incorrect}</div></div>
         </div>
+        ${Object.keys(relParts).length ? `<p class="muted">Partes erradas: ${REL_PARTS.filter(([k]) => relParts[k]).map(([k, l]) => `${l} ${relParts[k]}`).join(" · ")}</p>` : ""}
       </div>`;
   }
 
@@ -345,7 +451,7 @@
       if (ui.tab === "screening" && draft) draft.notes = $("#s-notes")?.value ?? draft.notes;
       ui.tab = t.dataset.tab; render(); return;
     }
-    if (t.dataset.set) { draft[t.dataset.set] = t.dataset.val; draft.notes = $("#s-notes").value; render(); return; }
+    if (t.dataset.set) { draft[t.dataset.set] = t.dataset.val; draft.notes = $("#s-notes").value; render(true); return; }
     if (t.dataset.form) {
       const v = t.dataset.form;
       draft.forms = t.checked ? [...new Set([...draft.forms, v])] : draft.forms.filter((x) => x !== v);
@@ -355,18 +461,45 @@
       const p = currentPaper(), key = p.id + "|" + t.dataset.ex;
       const a = answers.extraction[key] || {};
       a.verdict = t.dataset.val; a.at = new Date().toISOString();
-      answers.extraction[key] = a; persist(); render();
-      if (NEEDS_FIX.has(a.verdict) && !(a.fix || "").trim()) {
-        const inp = document.querySelector(`input[data-fix="${CSS.escape(t.dataset.ex)}"]`);
-        if (inp) { inp.scrollIntoView({ block: "center" }); inp.focus(); }
-      }
-      return;
+      answers.extraction[key] = a; persist(); render(true); return;
+    }
+    if (t.dataset.fixSingle || t.dataset.fixText) {
+      const k = t.dataset.fixSingle || t.dataset.fixText, a = exAnswer(k);
+      if (t.dataset.fixSingle) a.value = t.dataset.val; else a.error = t.dataset.val;
+      persist(); render(true); return;
+    }
+    if (t.dataset.fixMulti) {
+      const k = t.dataset.fixMulti, a = exAnswer(k);
+      const f = findField(currentPaper().id, k);
+      const set = new Set(a.set || f.value);
+      if (t.checked) set.add(t.value); else set.delete(t.value);
+      a.set = f.options.filter((o) => set.has(o));
+      persist(); render(true); return;
+    }
+    if (t.dataset.fixList) {
+      const a = exAnswer(t.dataset.fixList), i = Number(t.value);
+      const fl = new Set(a.flagged || []);
+      if (t.checked) fl.add(i); else fl.delete(i);
+      a.flagged = [...fl].sort((x, y) => x - y);
+      persist(); render(true); return;
     }
     if (t.dataset.rel) {
       const n = Number(t.dataset.rel);
       const a = answers.relationships[n] || {};
-      a.fix = $("#r-fix").value; a.verdict = t.dataset.val;
-      answers.relationships[n] = a; persist(); render(); return;
+      a.note = $("#r-note").value; a.verdict = t.dataset.val;
+      if (a.verdict !== "incorrect") delete a.wrong;
+      answers.relationships[n] = a; persist(); render(true); return;
+    }
+    if (t.dataset.relPart) {
+      const r = DATA.relationships[ui.rIdx], a = answers.relationships[r.n];
+      a.wrong = a.wrong || {};
+      if (t.checked) a.wrong[t.dataset.relPart] = true; else delete a.wrong[t.dataset.relPart];
+      a.note = $("#r-note").value; persist(); render(true); return;
+    }
+    if (t.dataset.relVal) {
+      const r = DATA.relationships[ui.rIdx], a = answers.relationships[r.n];
+      a.wrong[t.dataset.relVal] = t.dataset.val;
+      a.note = $("#r-note").value; persist(); render(true); return;
     }
     if (t.dataset.nav) navigate(t.dataset.nav);
   });
@@ -375,12 +508,11 @@
     const t = ev.target;
     if (t.id === "round") { ui.round = t.value; ui.pIdx = 0; render(); }
     if (t.id === "paper-select") { ui.pIdx = Number(t.value); render(); }
-    if (t.dataset && t.dataset.fix) {
-      const p = currentPaper(), key = p.id + "|" + t.dataset.fix;
-      const a = answers.extraction[key] || {};
-      a.fix = t.value; answers.extraction[key] = a; persist(); updateCounts();
-      t.parentElement.classList.toggle("need", NEEDS_FIX.has(a.verdict) && !t.value.trim());
+    if (t.dataset && t.dataset.fixMissing) {
+      exAnswer(t.dataset.fixMissing).missing = Math.max(0, parseInt(t.value, 10) || 0);
+      persist(); render(true);
     }
+    if (t.dataset && t.dataset.note) { exAnswer(t.dataset.note).note = t.value; persist(); }
   });
 
   function navigate(cmd) {
@@ -403,7 +535,7 @@
     else if (cmd === "p-prev") ui.pIdx = Math.max(0, ui.pIdx - 1);
     else if (cmd === "p-next") {
       const p = currentPaper();
-      const left = p.fields.filter((f) => !fieldDone(p.id, f.field)).length;
+      const left = p.fields.filter((f) => !fieldDone(p.id, f.key)).length;
       if (left) toast(`Este artigo ainda tem ${left} campo(s) sem veredito ou sem correção.`, true);
       if (ui.pIdx < papersInRound().length - 1) ui.pIdx++;
       else { toast("Último artigo desta rodada."); return; }
@@ -436,7 +568,7 @@
     if (ui.tab === "screening" && !typing && !ev.ctrlKey && !ev.altKey && !ev.metaKey) {
       const map = { "1": ["wa", "yes"], "2": ["wa", "no"], "3": ["wa", "unclear"],
                     "7": ["functional", "yes"], "8": ["functional", "no"], "9": ["functional", "unclear"] };
-      if (map[ev.key]) { draft[map[ev.key][0]] = map[ev.key][1]; draft.notes = $("#s-notes").value; render(); }
+      if (map[ev.key]) { draft[map[ev.key][0]] = map[ev.key][1]; draft.notes = $("#s-notes").value; render(true); }
     }
   });
 
