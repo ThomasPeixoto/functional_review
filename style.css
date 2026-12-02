@@ -1,4 +1,9 @@
 :root {
+  --hl-wa: #c9ecd5; --hl-wa-text: #0f5132;
+  --hl-out: #e3e3e8; --hl-out-text: #55565e;
+  --hl-fun: #ffe0b8; --hl-fun-text: #7a3e00;
+  --hl-met: #cfe3fb; --hl-met-text: #0b3f78;
+  --hl-res: #f7d3e5; --hl-res-text: #7d1446;
   --bg: #f6f7f9; --panel: #ffffff; --text: #1d2430; --muted: #5d6878; --line: #dde2e8;
   --accent: #1f5f8b; --accent-text: #ffffff; --soft: #e9f1f7;
   --ok: #1e7a46; --part: #a86b00; --bad: #b3261e; --na: #6b7280;
@@ -12,6 +17,11 @@
     --ok: #5cc98a; --part: #e5a93b; --bad: #ef7a72; --na: #a0a7b2;
     --ok-soft: #173325; --part-soft: #3a2c10; --bad-soft: #3b1a18; --na-soft: #262c35;
     --evidence: #20262e;
+    --hl-wa: #1f4a33; --hl-wa-text: #9fe3bb;
+    --hl-out: #33353d; --hl-out-text: #b8bac3;
+    --hl-fun: #4d3214; --hl-fun-text: #ffc98a;
+    --hl-met: #19324f; --hl-met-text: #a9cdf7;
+    --hl-res: #4a1d33; --hl-res-text: #f3a9cc;
   }
 }
 :root[data-theme="dark"] {
@@ -20,6 +30,11 @@
   --ok: #5cc98a; --part: #e5a93b; --bad: #ef7a72; --na: #a0a7b2;
   --ok-soft: #173325; --part-soft: #3a2c10; --bad-soft: #3b1a18; --na-soft: #262c35;
   --evidence: #20262e;
+  --hl-wa: #1f4a33; --hl-wa-text: #9fe3bb;
+  --hl-out: #33353d; --hl-out-text: #b8bac3;
+  --hl-fun: #4d3214; --hl-fun-text: #ffc98a;
+  --hl-met: #19324f; --hl-met-text: #a9cdf7;
+  --hl-res: #4a1d33; --hl-res-text: #f3a9cc;
 }
 
 * { box-sizing: border-box; }
@@ -130,3 +145,18 @@ dialog label { display: block; margin: 10px 0 4px; font-size: 14px; }
   main { padding: 12px 16px; }
   h2 { font-size: 17px; }
 }
+
+/* keyword highlighting (highlight.js) */
+mark.hl { border-radius: 3px; padding: 0 2px; font-style: normal; }
+mark.hl-wa { background: var(--hl-wa); color: var(--hl-wa-text); font-weight: 600; }
+mark.hl-out { background: var(--hl-out); color: var(--hl-out-text); text-decoration: line-through; text-decoration-thickness: 1px; }
+mark.hl-fun { background: var(--hl-fun); color: var(--hl-fun-text); }
+mark.hl-met { background: var(--hl-met); color: var(--hl-met-text); }
+mark.hl-res { background: var(--hl-res); color: var(--hl-res-text); }
+body.hl-off-wa mark.hl-wa, body.hl-off-out mark.hl-out, body.hl-off-fun mark.hl-fun,
+body.hl-off-met mark.hl-met, body.hl-off-res mark.hl-res {
+  background: none; color: inherit; font-weight: inherit; text-decoration: none; padding: 0;
+}
+.legend { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 12px; }
+.legend-chip { background: none; border: 0; padding: 0; color: inherit; cursor: pointer; }
+.legend-chip.off mark { opacity: .35; text-decoration: line-through; }

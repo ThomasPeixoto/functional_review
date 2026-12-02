@@ -41,6 +41,7 @@
   const $ = (sel, el = document) => el.querySelector(sel);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) =>
     ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const hx = (s) => window.HL.mark(esc(s));  // escape, then colour keyword groups
   const doiLink = (doi) => doi ? `<a href="${esc(doi)}" target="_blank" rel="noopener">${esc(doi.replace("https://doi.org/", ""))}</a>` : "sem DOI";
 
   function storageGet(key, fallback) {
@@ -165,8 +166,8 @@
       <div class="card">
         <div class="meta"><span><span class="status-dot${done ? " done" : ""}"></span>${item.n} de ${DATA.screening.length}</span>
           <span>${esc(item.year)}</span><span>${esc(item.journal)}</span><span>${doiLink(item.doi)}</span></div>
-        <h2>${esc(item.title)}</h2>
-        <div class="abstract">${esc(item.abstract)}</div>
+        <h2>${hx(item.title)}</h2>
+        <div class="abstract">${hx(item.abstract)}</div>
       </div>
       <div class="card">
         <div class="question">Os dados vêm do Atlântico Ocidental? <span class="muted">(1/2/3)</span></div>
@@ -226,7 +227,7 @@
       <div class="card" style="margin-top:12px">
         <div class="meta"><span>artigo ${ui.pIdx + 1} de ${papers.length}</span><span>${esc(p.year)}</span>
           <span>${esc(p.journal)}</span><span>${doiLink(p.doi)}</span><span>${esc(p.id)}</span></div>
-        <h2>${esc(p.title)}</h2>
+        <h2>${hx(p.title)}</h2>
         ${fields}
       </div>
       <div class="navbar">
@@ -243,9 +244,9 @@
   function showValue(f) {
     if (f.type === "multi" || f.type === "list") {
       if (!f.value.length) return '<span class="muted">(vazio)</span>';
-      return `<ul class="vals">${f.value.map((v) => `<li>${esc(f.type === "multi" ? nice(v) : v)}</li>`).join("")}</ul>`;
+      return `<ul class="vals">${f.value.map((v) => `<li>${hx(nice(v))}</li>`).join("")}</ul>`;
     }
-    return f.value ? esc(f.type === "single" ? nice(f.value) : f.value) : '<span class="muted">(vazio)</span>';
+    return f.value ? hx(f.type === "single" ? nice(f.value) : f.value) : '<span class="muted">(vazio)</span>';
   }
 
   function renderCorrection(f, a) {
@@ -283,8 +284,8 @@
         <div class="label">${esc(f.label)}<div class="muted small">${esc(f.key)}</div></div>
         <div>
           <div class="value">${showValue(f)}</div>
-          ${f.context ? `<div class="muted small">${esc(f.context)}</div>` : ""}
-          ${f.evidence ? `<div class="evidence">“${esc(f.evidence)}”</div>` : ""}
+          ${f.context ? `<div class="muted small">${hx(f.context)}</div>` : ""}
+          ${f.evidence ? `<div class="evidence">“${hx(f.evidence)}”</div>` : ""}
           <div class="verdicts">${VERDICTS.map(([v, l]) =>
             `<button type="button" class="v ${v}${a.verdict === v ? " sel" : ""}" data-ex="${esc(f.key)}" data-val="${v}">${l}</button>`).join("")}</div>
           ${a.verdict === "incorrect" ? `<div class="fix${gap ? " need" : ""}">${renderCorrection(f, a)}
@@ -299,7 +300,7 @@
     const r = DATA.relationships[ui.rIdx];
     const a = answers.relationships[r.n] || {};
     const c = counts();
-    const row = (k, v) => `<tr><th style="width:170px">${k}</th><td>${esc(v) || '<span class="muted">—</span>'}</td></tr>`;
+    const row = (k, v) => `<tr><th style="width:170px">${k}</th><td>${hx(v) || '<span class="muted">—</span>'}</td></tr>`;
     return `
       <div class="progress"><div style="width:${100 * c.r / DATA.relationships.length}%"></div></div>
       <div class="card">
@@ -310,7 +311,7 @@
           ${row("direção", r.direction)}${row("significância", r.significance)}${row("estatística", r.statistic)}
           ${row("escala", r.scale)}
         </table>
-        <div class="evidence" style="margin-top:10px">“${esc(r.evidence)}”</div>
+        <div class="evidence" style="margin-top:10px">“${hx(r.evidence)}”</div>
         <div class="question">Veredito</div>
         <div class="verdicts">${VERDICTS.map(([v, l]) =>
           `<button type="button" class="v ${v}${a.verdict === v ? " sel" : ""}" data-rel="${r.n}" data-val="${v}">${l}</button>`).join("")}</div>
@@ -602,6 +603,26 @@
   });
 
   $("#btn-guide").addEventListener("click", () => $("#guide").showModal());
+
+  // ---------------- highlight legend ----------------
+  const HL_KEY = "revfd-validation::hl-off";
+  const hlOff = new Set(storageGet(HL_KEY, []));
+  function applyHl() {
+    window.HL.GROUPS.forEach((g) => document.body.classList.toggle("hl-off-" + g.id, hlOff.has(g.id)));
+    $("#legend").innerHTML = window.HL.GROUPS.map((g) =>
+      `<button type="button" class="legend-chip${hlOff.has(g.id) ? " off" : ""}" data-hl="${g.id}" title="mostrar/ocultar">
+        <mark class="hl hl-${g.id}">${g.label}</mark></button>`).join("");
+  }
+  $("#legend").addEventListener("click", (ev) => {
+    const b = ev.target.closest("[data-hl]");
+    if (!b) return;
+    ev.stopPropagation();
+    const id = b.dataset.hl;
+    if (hlOff.has(id)) hlOff.delete(id); else hlOff.add(id);
+    storageSet(HL_KEY, [...hlOff]);
+    applyHl();
+  });
+  applyHl();
   window.addEventListener("beforeunload", () => { if (answers) persist(); });
 
   openLogin();

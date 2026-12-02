@@ -8,10 +8,12 @@ App para validar a triagem e a extração feitas pelo agy no piloto da revisão 
 3. **Extração:** 48 artigos × 15 campos; comece pela rodada 1 (15 artigos). **Relações:** 60 relações sorteadas.
 4. As respostas ficam salvas **neste navegador**. Ao terminar (ou para continuar em outro computador), clique em **Exportar respostas** e envie o `.json`. **Importar** carrega um `.json` exportado antes.
 
+As cores destacam grupos de termos (Atlântico Ocidental, fora da área, funcional, método e escala, resultado); clique na legenda para ligar ou desligar cada grupo. A lista de termos fica em `highlight.js`.
+
 Atalhos: `Ctrl+←/→` navega, `Ctrl+Enter` salva e avança. Na triagem, `1/2/3` responde Atlântico Ocidental sim/não/incerto e `7/8/9` responde funcional sim/não/incerto.
 
 ## Publicar no GitHub Pages
-Suba só esta pasta (`index.html`, `app.js`, `style.css`, `data.js`) num repositório e ative **Settings → Pages → Deploy from branch** (raiz). O `data.js` traz metadados, abstracts (como o OpenAlex distribui) e os trechos curtos citados pelo modelo. Não traz PDFs nem texto completo.
+Suba só esta pasta (`index.html`, `app.js`, `highlight.js`, `style.css`, `data.js`) num repositório e ative **Settings → Pages → Deploy from branch** (raiz). O `data.js` traz metadados, abstracts (como o OpenAlex distribui) e os trechos curtos citados pelo modelo. Não traz PDFs nem texto completo.
 Pages a partir de repositório privado exige plano pago do GitHub. Num repositório público, o conteúdo de `data.js` fica visível para qualquer pessoa.
 
 ## Regerar e juntar
