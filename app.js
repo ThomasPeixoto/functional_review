@@ -87,7 +87,7 @@
     reviewer = name;
     answers = storageGet(STORE_PREFIX + name, emptyAnswers());
     ui.sIdx = firstPending(DATA.screening.length, (i) => !answers.screening[DATA.screening[i].id]);
-    ui.rIdx = firstPending(DATA.relationships.length, (i) => !answers.relationships[DATA.relationships[i].n]);
+    ui.rIdx = firstPending(DATA.relationships.length, (i) => !answers.relationships[DATA.relationships[i].uid]);
     $("#reviewer-chip").textContent = "Revisor: " + name + " (trocar)";
     render();
   });
@@ -105,7 +105,7 @@
     const ePapers = papersInRound();
     const eTotal = ePapers.reduce((a, p) => a + p.fields.length, 0);
     const eDone = ePapers.reduce((a, p) => a + p.fields.filter((f) => fieldDone(p.id, f.key)).length, 0);
-    const r = DATA.relationships.filter((x) => relDone(x.n)).length;
+    const r = DATA.relationships.filter((x) => relDone(x.uid)).length;
     return { s, eDone, eTotal, r };
   }
   function findField(pid, key) {
@@ -342,7 +342,7 @@
   // --- relationships
   function renderRelationship() {
     const r = DATA.relationships[ui.rIdx];
-    const a = answers.relationships[r.n] || {};
+    const a = answers.relationships[r.uid] || {};
     const c = counts();
     const row = (k, v) => `<tr><th style="width:190px">${k}</th><td>${(v === null || v === undefined || v === "") ? '<span class="muted">—</span>' : hx(nice(v))}</td></tr>`;
     return `
@@ -361,7 +361,7 @@
         <div class="evidence" style="margin-top:10px">“${hx(r.evidence)}”</div>
         <div class="question">Veredito</div>
         <div class="verdicts">${VERDICTS.map(([v, l]) =>
-          `<button type="button" class="v ${v}${a.verdict === v ? " sel" : ""}" data-rel="${r.n}" data-val="${v}">${l}</button>`).join("")}</div>
+          `<button type="button" class="v ${v}${a.verdict === v ? " sel" : ""}" data-rel="${esc(r.uid)}" data-val="${v}">${l}</button>`).join("")}</div>
         ${a.verdict === "incorrect" ? renderRelCorrection(r, a) : ""}
         <input type="text" class="note" id="r-note" value="${esc(a.note || "")}" placeholder="observação (opcional, não entra nas contas)">
       </div>
@@ -381,10 +381,11 @@
     const label = (k) => REL_PARTS.find((x) => x[0] === k)[1];
     return noValue.length ? "escolha o valor correto de: " + noValue.map(label).join(", ") : "";
   }
-  function relDone(n) {
-    const a = answers.relationships[n];
+  // relationship answers are keyed by a stable uid (paper + position), not by the sample number
+  function relDone(uid) {
+    const a = answers.relationships[uid];
     if (!a || !a.verdict) return false;
-    return a.verdict !== "incorrect" || !relGap(DATA.relationships.find((x) => x.n === n), a);
+    return a.verdict !== "incorrect" || !relGap(DATA.relationships.find((x) => x.uid === uid), a);
   }
   function renderRelCorrection(r, a) {
     const wrong = a.wrong || {};
@@ -403,12 +404,12 @@
   }
   function saveRelationship() {
     const r = DATA.relationships[ui.rIdx];
-    const a = answers.relationships[r.n] || {};
+    const a = answers.relationships[r.uid] || {};
     a.note = $("#r-note").value;
     if (!a.verdict) { toast("Escolha um veredito. Nada foi gravado.", true); return false; }
     if (a.verdict === "incorrect" && relGap(r, a)) { toast("Falta: " + relGap(r, a) + ".", true); return false; }
     a.at = new Date().toISOString();
-    answers.relationships[r.n] = a;
+    answers.relationships[r.uid] = a;
     persist();
     toast("Gravado.");
     return true;
@@ -474,11 +475,11 @@
         <td class="num">${t.cant_tell}</td><td class="num">${pct(t.acc)}</td></tr>`;
     }).join("");
     const all = tally(DATA.papers.flatMap((p) => p.fields.map((f) => doneVerdict(p, f))));
-    const rel = tally(DATA.relationships.map((r) => relDone(r.n) ? answers.relationships[r.n].verdict : null));
+    const rel = tally(DATA.relationships.map((r) => relDone(r.uid) ? answers.relationships[r.uid].verdict : null));
     const relParts = {};
     DATA.relationships.forEach((r) => {
-      const a = answers.relationships[r.n];
-      if (a && a.verdict === "incorrect" && relDone(r.n)) Object.keys(a.wrong).forEach((k) => { relParts[k] = (relParts[k] || 0) + 1; });
+      const a = answers.relationships[r.uid];
+      if (a && a.verdict === "incorrect" && relDone(r.uid)) Object.keys(a.wrong).forEach((k) => { relParts[k] = (relParts[k] || 0) + 1; });
     });
     return `
       <div class="card"><h2>Triagem cega</h2>${screening}</div>
@@ -546,20 +547,20 @@
       persist(); render(true); return;
     }
     if (t.dataset.rel) {
-      const n = Number(t.dataset.rel);
+      const n = t.dataset.rel;
       const a = answers.relationships[n] || {};
       a.note = $("#r-note").value; a.verdict = t.dataset.val;
       if (a.verdict !== "incorrect") delete a.wrong;
       answers.relationships[n] = a; persist(); render(true); return;
     }
     if (t.dataset.relPart) {
-      const r = DATA.relationships[ui.rIdx], a = answers.relationships[r.n];
+      const r = DATA.relationships[ui.rIdx], a = answers.relationships[r.uid];
       a.wrong = a.wrong || {};
       if (t.checked) a.wrong[t.dataset.relPart] = true; else delete a.wrong[t.dataset.relPart];
       a.note = $("#r-note").value; persist(); render(true); return;
     }
     if (t.dataset.relVal) {
-      const r = DATA.relationships[ui.rIdx], a = answers.relationships[r.n];
+      const r = DATA.relationships[ui.rIdx], a = answers.relationships[r.uid];
       a.wrong[t.dataset.relVal] = t.dataset.val;
       a.note = $("#r-note").value; persist(); render(true); return;
     }
@@ -618,8 +619,8 @@
       if (ui.rIdx < R - 1) ui.rIdx++; else toast("Última relação.");
     }
     else if (cmd === "r-pending") {
-      const i = DATA.relationships.findIndex((x, k) => k > ui.rIdx && !answers.relationships[x.n]?.verdict);
-      const j = i >= 0 ? i : DATA.relationships.findIndex((x) => !answers.relationships[x.n]?.verdict);
+      const i = DATA.relationships.findIndex((x, k) => k > ui.rIdx && !answers.relationships[x.uid]?.verdict);
+      const j = i >= 0 ? i : DATA.relationships.findIndex((x) => !answers.relationships[x.uid]?.verdict);
       if (j < 0) { toast("Não há relações pendentes."); return; }
       ui.rIdx = j;
     }
