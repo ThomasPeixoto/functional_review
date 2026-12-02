@@ -172,3 +172,4 @@ h3.group { margin: 18px 0 2px; padding-top: 10px; border-top: 2px solid var(--li
 .detail { padding: 6px 0; border-top: 1px dashed var(--line); }
 .detail:first-of-type { border-top: 0; }
 .detail .verdicts { margin-top: 4px; }
+.help { font-size: 13px; color: var(--muted); background: var(--soft); border-radius: 6px; padding: 4px 8px; margin-bottom: 6px; }

@@ -36,7 +36,9 @@
     ["meta_available", "dados para metanálise", true],
   ];
   const MISSED_VERDICTS = [["correct", "nada faltou"], ["incorrect", "faltou algo"], ["cant_tell", "não dá para saber"]];
-  const nice = (code) => String(code).replace(/_/g, " ");
+  const PT = { yes: "sim", no: "não", not_reported: "não informado", not_applicable: "não se aplica",
+               unclear: "incerto", all: "todos", part: "parte", none: "nenhum" };
+  const nice = (code) => PT[code] ?? String(code).replace(/_/g, " ");
 
   // ---------------- state ----------------
   let reviewer = null;
@@ -348,6 +350,7 @@
       <div class="field" id="f-${esc(f.key)}">
         <div class="label">${esc(f.label)}<div class="muted small">${esc(f.key)}</div></div>
         <div>
+          ${f.help ? `<div class="help">${esc(f.help)}</div>` : ""}
           <div class="value">${showValue(f)}</div>
           ${f.context ? `<div class="muted small">${hx(f.context)}</div>` : ""}
           ${f.evidence ? `<div class="evidence">“${hx(f.evidence)}”</div>` : ""}
