@@ -190,9 +190,6 @@
         ${choiceRow("wa", YNU, draft.wa)}
         <div class="question">Usa alguma abordagem funcional? <span class="muted">(7/8/9)</span></div>
         ${choiceRow("functional", YNU, draft.functional)}
-        <div class="question">Formas que aparecem <span class="muted">(opcional)</span></div>
-        <div class="checks">${SCREEN_FORMS.map(([v, l]) =>
-          `<label><input type="checkbox" data-form="${v}"${draft.forms.includes(v) ? " checked" : ""}> ${l}</label>`).join("")}</div>
         <div class="question">Observações <span class="muted">(opcional)</span></div>
         <textarea id="s-notes" rows="2">${esc(draft.notes)}</textarea>
       </div>
