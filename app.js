@@ -26,11 +26,16 @@
     ["distorted", "exagera ou distorce o resultado"],
     ["contradicts", "contradiz o artigo"],
   ];
+  // [key, label, categorical?] — categorical parts ask for the right value when wrong
   const REL_PARTS = [
-    ["predictor", "preditor", false], ["response", "resposta", false],
-    ["response_type", "tipo de resposta", true], ["direction", "direção", true],
-    ["significance", "significância", true], ["scale", "escala", true],
+    ["predictor", "preditor", false], ["predictor_category", "categoria do preditor", true],
+    ["response", "resposta", false], ["response_level", "nível funcional da resposta", true],
+    ["direction", "direção", true], ["significance", "significância", true],
+    ["scale", "escala", true], ["species_scope", "espécies envolvidas", true],
+    ["n_species", "nº de espécies", false], ["taxa", "táxons", false],
+    ["meta_available", "dados para metanálise", true],
   ];
+  const MISSED_VERDICTS = [["correct", "nada faltou"], ["incorrect", "faltou algo"], ["cant_tell", "não dá para saber"]];
   const nice = (code) => String(code).replace(/_/g, " ");
 
   // ---------------- state ----------------
@@ -112,6 +117,9 @@
     if (f.type === "single") return a.value && a.value !== f.value ? "" : "escolha o valor correto";
     if (f.type === "multi") return a.set && !sameSet(a.set, f.value) ? "" : "marque o conjunto correto";
     if (f.type === "list") return (a.flagged || []).length || Number(a.missing) > 0 ? "" : "marque itens errados ou quantos faltam";
+    if (f.type === "number") return "value" in a && a.value !== f.value ? "" : "digite o número correto (vazio = não informado)";
+    if (f.type === "present") return "";  // incorrect = this level/trait is not in the paper
+    if (f.type === "missed") return (a.ticked || []).length || Number(a.other) > 0 ? "" : "marque o que faltou";
     return a.error ? "" : "escolha o tipo de erro";
   }
   function fieldDone(pid, key) {
@@ -209,7 +217,13 @@
       const done = x.fields.every((f) => fieldDone(x.id, f.key));
       return `<option value="${i}"${i === ui.pIdx ? " selected" : ""}>${done ? "✓ " : ""}${i + 1}. ${esc(x.title.slice(0, 80))}</option>`;
     }).join("");
-    const fields = p.fields.map((f) => renderField(p, f)).join("");
+    let lastGroup = null;
+    const fields = p.fields.map((f) => {
+      const head = f.group && f.group !== lastGroup ? `<h3 class="group">${esc(f.group)}</h3>` : "";
+      lastGroup = f.group;
+      return head + renderField(p, f);
+    }).join("");
+    const finding = p.main_finding ? `<div class="context-box"><span class="muted small">Achado principal (contexto, não validado):</span> ${hx(p.main_finding)}</div>` : "";
     return `
       <div class="navbar">
         <div class="left">
@@ -228,6 +242,7 @@
         <div class="meta"><span>artigo ${ui.pIdx + 1} de ${papers.length}</span><span>${esc(p.year)}</span>
           <span>${esc(p.journal)}</span><span>${doiLink(p.doi)}</span><span>${esc(p.id)}</span></div>
         <h2>${hx(p.title)}</h2>
+        ${finding}
         ${fields}
       </div>
       <div class="navbar">
@@ -242,11 +257,27 @@
   }
 
   function showValue(f) {
-    if (f.type === "multi" || f.type === "list") {
-      if (!f.value.length) return '<span class="muted">(vazio)</span>';
+    const empty = '<span class="muted">(vazio)</span>';
+    if (f.type === "multi") {
+      if (!f.value.length) return empty;
+      return `<ul class="vals">${f.value.map((v) => `<li>${hx(nice(v))}
+        ${f.evidences && f.evidences[v] ? `<div class="evidence">“${hx(f.evidences[v])}”</div>` : '<div class="gap">sem trecho</div>'}</li>`).join("")}</ul>`;
+    }
+    if (f.type === "list") {
+      if (!f.value.length) return empty;
       return `<ul class="vals">${f.value.map((v) => `<li>${hx(nice(v))}</li>`).join("")}</ul>`;
     }
-    return f.value ? hx(f.type === "single" ? nice(f.value) : f.value) : '<span class="muted">(vazio)</span>';
+    if (f.type === "present") {
+      const det = (f.details || []).map((d) => `<li>${hx(d.text)}
+        ${d.evidence ? `<div class="evidence">“${hx(d.evidence)}”</div>` : ""}</li>`).join("");
+      return `<span class="yes-tag">sim</span>${det ? `<ul class="vals">${det}</ul>` : ""}`;
+    }
+    if (f.type === "missed") {
+      return f.options.length ? `<span class="muted">O modelo disse "não" para: ${f.options.map((o) => esc(o[1])).join(" · ")}</span>`
+        : '<span class="muted">O modelo marcou todos.</span>';
+    }
+    if (f.type === "number") return f.value === null || f.value === undefined ? '<span class="muted">não informado</span>' : esc(f.value);
+    return f.value ? hx(f.type === "single" ? nice(f.value) : f.value) : empty;
   }
 
   function renderCorrection(f, a) {
@@ -271,6 +302,18 @@
         <label class="muted" style="margin-top:6px">Quantos itens o modelo deixou de fora?</label>
         <input type="number" min="0" step="1" class="num-in" data-fix-missing="${k}" value="${esc(a.missing ?? 0)}">`;
     }
+    if (f.type === "number") {
+      return `<label class="muted">Número correto (deixe vazio se o artigo não informa)</label>
+        <input type="number" min="0" step="1" class="num-in" data-fix-number="${k}" value="${esc(a.value ?? "")}">`;
+    }
+    if (f.type === "missed") {
+      const ticked = a.ticked || [];
+      return `<label class="muted">Marque o que está no artigo e o modelo deixou de fora</label>
+        <div class="checks">${f.options.map(([key, label]) =>
+          `<label><input type="checkbox" data-fix-missed="${k}" value="${esc(key)}"${ticked.includes(key) ? " checked" : ""}> ${esc(label)}</label>`).join("")}</div>
+        ${f.allow_other ? `<label class="muted" style="margin-top:6px">Outros atributos que faltaram (quantos?)</label>
+        <input type="number" min="0" step="1" class="num-in" data-fix-other="${k}" value="${esc(a.other ?? 0)}">` : ""}`;
+    }
     return `<label class="muted">Tipo de erro</label>
       <div class="choices">${TEXT_ERRORS.map(([v, l]) =>
         `<button type="button" class="choice${a.error === v ? " sel" : ""}" data-fix-text="${k}" data-val="${v}">${l}</button>`).join("")}</div>`;
@@ -286,9 +329,10 @@
           <div class="value">${showValue(f)}</div>
           ${f.context ? `<div class="muted small">${hx(f.context)}</div>` : ""}
           ${f.evidence ? `<div class="evidence">“${hx(f.evidence)}”</div>` : ""}
-          <div class="verdicts">${VERDICTS.map(([v, l]) =>
+          <div class="verdicts">${(f.type === "missed" ? MISSED_VERDICTS : VERDICTS).map(([v, l]) =>
             `<button type="button" class="v ${v}${a.verdict === v ? " sel" : ""}" data-ex="${esc(f.key)}" data-val="${v}">${l}</button>`).join("")}</div>
-          ${a.verdict === "incorrect" ? `<div class="fix${gap ? " need" : ""}">${renderCorrection(f, a)}
+          ${a.verdict === "incorrect" && f.type === "present" ? `<div class="muted small">incorreto = não está no artigo</div>` : ""}
+          ${a.verdict === "incorrect" && f.type !== "present" ? `<div class="fix${gap ? " need" : ""}">${renderCorrection(f, a)}
             ${gap ? `<div class="gap">Falta: ${gap}.</div>` : ""}</div>` : ""}
           <input type="text" class="note" data-note="${esc(f.key)}" placeholder="observação (opcional, não entra nas contas)" value="${esc(a.note || "")}">
         </div>
@@ -300,16 +344,19 @@
     const r = DATA.relationships[ui.rIdx];
     const a = answers.relationships[r.n] || {};
     const c = counts();
-    const row = (k, v) => `<tr><th style="width:170px">${k}</th><td>${hx(v) || '<span class="muted">—</span>'}</td></tr>`;
+    const row = (k, v) => `<tr><th style="width:190px">${k}</th><td>${(v === null || v === undefined || v === "") ? '<span class="muted">—</span>' : hx(nice(v))}</td></tr>`;
     return `
       <div class="progress"><div style="width:${100 * c.r / DATA.relationships.length}%"></div></div>
       <div class="card">
         <div class="meta"><span><span class="status-dot${a.verdict ? " done" : ""}"></span>${r.n} de ${DATA.relationships.length}</span>
           <span>${doiLink(r.doi)}</span><span>${esc(r.id)}</span></div>
         <table>
-          ${row("preditor", r.predictor)}${row("resposta", r.response)}${row("tipo de resposta", r.response_type)}
+          ${row("preditor", r.predictor)}${row("categoria do preditor", r.predictor_category)}
+          ${row("resposta", r.response)}${row("nível funcional da resposta", r.response_level)}
           ${row("direção", r.direction)}${row("significância", r.significance)}${row("estatística", r.statistic)}
-          ${row("escala", r.scale)}
+          ${row("escala", r.scale)}${row("região", r.region)}
+          ${row("espécies envolvidas", r.species_scope)}${row("nº de espécies", r.n_species)}${row("táxons", r.taxa)}
+          ${row("dados para metanálise", r.meta_available)}${row("onde", r.meta_where)}
         </table>
         <div class="evidence" style="margin-top:10px">“${hx(r.evidence)}”</div>
         <div class="question">Veredito</div>
@@ -347,8 +394,8 @@
       ${REL_PARTS.map(([k, label, isEnum]) => `
         <div class="relpart">
           <label><input type="checkbox" data-rel-part="${k}"${k in wrong ? " checked" : ""}> ${label}:
-            <span class="muted">${esc(nice(r[k]))}</span></label>
-          ${isEnum && k in wrong ? `<div class="choices">${DATA.rel_enums[k].map((o) =>
+            <span class="muted">${esc(nice(r[k] ?? "—"))}</span></label>
+          ${isEnum && k in wrong ? `<div class="choices">${(DATA.rel_enums[k] || []).map((o) =>
             `<button type="button" class="choice${wrong[k] === o ? " sel" : ""}" data-rel-val="${k}" data-val="${esc(o)}">${esc(nice(o))}</button>`).join("")}</div>` : ""}
         </div>`).join("")}
       ${gap ? `<div class="gap">Falta: ${gap}.</div>` : ""}
@@ -406,7 +453,14 @@
           <td>${x.s.wa} / ${x.s.functional}</td><td>${esc(x.m.regions.join(", "))} / ${x.m.functional}</td></tr>`).join("")}</table>`;
     }
 
-    const fields = DATA.papers[0].fields;
+    // items differ between papers (levels/traits appear only when "yes"): aggregate by key
+    const keyOf = (f) => f.key.startsWith("trait_other_") ? "trait_other" : f.key;
+    const fields = [];
+    const seen = new Set();
+    DATA.papers.forEach((p) => p.fields.forEach((f) => {
+      const k = keyOf(f);
+      if (!seen.has(k)) { seen.add(k); fields.push({ key: k, label: k === "trait_other" ? "outros atributos" : f.label, group: f.group }); }
+    }));
     const tally = (list) => {
       const t = { correct: 0, incorrect: 0, cant_tell: 0 };
       list.forEach((v) => { if (v && t[v] !== undefined) t[v]++; });
@@ -415,8 +469,8 @@
     };
     const doneVerdict = (p, f) => fieldDone(p.id, f.key) ? answers.extraction[p.id + "|" + f.key].verdict : null;
     const rows = fields.map((f) => {
-      const t = tally(DATA.papers.map((p) => doneVerdict(p, f)));
-      return `<tr><td>${esc(f.label)}</td><td class="num">${t.correct}</td><td class="num">${t.incorrect}</td>
+      const t = tally(DATA.papers.flatMap((p) => p.fields.filter((x) => keyOf(x) === f.key).map((x) => doneVerdict(p, x))));
+      return `<tr><td>${esc(f.label)} <span class="muted small">${esc(f.group || "")}</span></td><td class="num">${t.correct}</td><td class="num">${t.incorrect}</td>
         <td class="num">${t.cant_tell}</td><td class="num">${pct(t.acc)}</td></tr>`;
     }).join("");
     const all = tally(DATA.papers.flatMap((p) => p.fields.map((f) => doneVerdict(p, f))));
@@ -477,6 +531,13 @@
       a.set = f.options.filter((o) => set.has(o));
       persist(); render(true); return;
     }
+    if (t.dataset.fixMissed) {
+      const a = exAnswer(t.dataset.fixMissed);
+      const set = new Set(a.ticked || []);
+      if (t.checked) set.add(t.value); else set.delete(t.value);
+      a.ticked = [...set];
+      persist(); render(true); return;
+    }
     if (t.dataset.fixList) {
       const a = exAnswer(t.dataset.fixList), i = Number(t.value);
       const fl = new Set(a.flagged || []);
@@ -509,6 +570,15 @@
     const t = ev.target;
     if (t.id === "round") { ui.round = t.value; ui.pIdx = 0; render(); }
     if (t.id === "paper-select") { ui.pIdx = Number(t.value); render(); }
+    if (t.dataset && t.dataset.fixNumber) {
+      const a = exAnswer(t.dataset.fixNumber);
+      a.value = t.value === "" ? null : Math.max(0, parseInt(t.value, 10) || 0);
+      persist(); render(true);
+    }
+    if (t.dataset && t.dataset.fixOther) {
+      exAnswer(t.dataset.fixOther).other = Math.max(0, parseInt(t.value, 10) || 0);
+      persist(); render(true);
+    }
     if (t.dataset && t.dataset.fixMissing) {
       exAnswer(t.dataset.fixMissing).missing = Math.max(0, parseInt(t.value, 10) || 0);
       persist(); render(true);

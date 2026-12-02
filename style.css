@@ -160,3 +160,9 @@ body.hl-off-met mark.hl-met, body.hl-off-res mark.hl-res {
 .legend { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 12px; }
 .legend-chip { background: none; border: 0; padding: 0; color: inherit; cursor: pointer; }
 .legend-chip.off mark { opacity: .35; text-decoration: line-through; }
+
+h3.group { margin: 18px 0 2px; padding-top: 10px; border-top: 2px solid var(--line); font-size: 14px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.yes-tag { display: inline-block; font-size: 12px; font-weight: 700; color: var(--ok); background: var(--ok-soft); border-radius: 4px; padding: 0 6px; }
+.vals .evidence { margin: 2px 0 6px; }
+.vals li .gap { margin: 0 0 6px; }
+.context-box { background: var(--soft); border-radius: 8px; padding: 8px 10px; margin: 6px 0 4px; font-size: 14px; }

@@ -5,7 +5,7 @@ App para validar a triagem e a extração feitas pelo agy no piloto da revisão 
 ## Como usar
 1. Abra `index.html` (ou o link do GitHub Pages) e entre com seu nome.
 2. **Triagem cega (100 abstracts) primeiro.** As respostas do modelo ficam escondidas, e a concordância só aparece quando os 100 estiverem respondidos.
-3. **Extração:** 48 artigos × 19 itens; comece pela rodada 1 (15 artigos). **Relações:** 60 relações sorteadas. Em "incorreto", a correção é estruturada (categoria certa, conjunto certo, itens errados e quantos faltaram, ou tipo de erro), sem texto livre, para comparar revisores.
+3. **Extração:** ~23 itens por artigo (níveis funcionais e atributos aparecem só quando o modelo disse "sim", seguidos de "faltou algum?"); comece pela rodada 1. **Relações:** 60 relações com resposta funcional, sorteadas. Em "incorreto", a correção é estruturada, sem texto livre, para comparar revisores.
 4. As respostas ficam salvas **neste navegador**. Ao terminar (ou para continuar em outro computador), clique em **Exportar respostas** e envie o `.json`. **Importar** carrega um `.json` exportado antes.
 
 As cores destacam grupos de termos (Atlântico Ocidental, fora da área, funcional, método e escala, resultado); clique na legenda para ligar ou desligar cada grupo. A lista de termos fica em `highlight.js`.
