@@ -7,15 +7,21 @@
 
   const DATA = window.VALIDATION_DATA;
   const STORE_PREFIX = "revfd-validation::" + DATA.version + "::";
+  // reviewer list kept per app version, so profiles from earlier versions do not reappear (03/12)
+  const REVIEWERS_KEY = "revfd-validation-reviewers::" + DATA.version;
   // answers saved by earlier versions of the app are discarded (user, 03/12): every reviewer
-  // starts again on the current items. The reviewer list and the colour preference stay.
+  // starts again on the current items. Only the colour preference stays.
   try {
     Object.keys(localStorage)
-      .filter((k) => k.startsWith("revfd-validation::") && !k.startsWith(STORE_PREFIX)
-        && k !== "revfd-validation::reviewers" && k !== "revfd-validation::hl-off")
+      .filter((k) => (k.startsWith("revfd-validation::") && !k.startsWith(STORE_PREFIX)
+                      && k !== "revfd-validation::hl-off")
+                  || (k.startsWith("revfd-validation-reviewers::") && k !== REVIEWERS_KEY))
       .forEach((k) => localStorage.removeItem(k));
+    // keep in the list only reviewers that have answers saved in this version
+    const names = Object.keys(localStorage).filter((k) => k.startsWith(STORE_PREFIX))
+      .map((k) => k.slice(STORE_PREFIX.length));
+    localStorage.setItem(REVIEWERS_KEY, JSON.stringify(names));
   } catch (e) { /* storage blocked: nothing to clean */ }
-  const REVIEWERS_KEY = "revfd-validation::reviewers";
   // screening options in English, as the model receives them (user, 03/12)
   const SCREEN_FORMS = [
     ["trophic_group_or_diet", "Trophic group or diet"],
