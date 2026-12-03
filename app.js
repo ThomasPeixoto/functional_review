@@ -168,15 +168,23 @@
 
   // --- screening (blind)
   let draft = null; // unsaved answer of the current abstract
+  // Screening asks the reviewer the same fields the model answers (03/12): region categories,
+  // functional yes/no/unclear and functional forms. Inclusion uses the same rule as the model.
+  const WA = new Set((DATA.screen_regions || {}).western_atlantic || []);
+  const revIncludes = (a) => (a.regions || []).some((r) => WA.has(r)) && a.functional === "yes";
   function renderScreening() {
     const item = DATA.screening[ui.sIdx];
     if (!draft || draft.id !== item.id) {
       const saved = answers.screening[item.id] || {};
-      draft = { id: item.id, wa: saved.wa || "", functional: saved.functional || "",
+      draft = { id: item.id, regions: [...(saved.regions || [])], functional: saved.functional || "",
                 forms: [...(saved.forms || [])], notes: saved.notes || "" };
     }
     const done = !!answers.screening[item.id];
     const c = counts();
+    const codes = (DATA.screen_regions || {}).codes || [];
+    const regBox = (list) => list.map(([v, l]) =>
+      `<label><input type="checkbox" data-sreg="${v}"${draft.regions.includes(v) ? " checked" : ""}> ${esc(l)}</label>`).join("");
+    const inc = draft.regions.length && draft.functional ? (revIncludes(draft) ? "entra" : "não entra") : "—";
     return `
       <div class="progress"><div style="width:${100 * c.s / DATA.screening.length}%"></div></div>
       <div class="card">
@@ -186,10 +194,18 @@
         <div class="abstract">${hx(item.abstract)}</div>
       </div>
       <div class="card">
-        <div class="question">Os dados vêm do Atlântico Ocidental? <span class="muted">(1/2/3)</span></div>
-        ${choiceRow("wa", YNU, draft.wa)}
-        <div class="question">Usa alguma abordagem funcional? <span class="muted">(7/8/9)</span></div>
+        <div class="question">1. Onde os dados foram coletados? <span class="muted">(uma ou mais; como o modelo)</span></div>
+        <div class="muted small">Contam para a inclusão:</div>
+        <div class="checks">${regBox(codes.filter(([v]) => WA.has(v)))}</div>
+        <div class="muted small" style="margin-top:6px">Não contam:</div>
+        <div class="checks">${regBox(codes.filter(([v]) => !WA.has(v)))}</div>
+        <div class="question">2. Usa alguma abordagem funcional? <span class="muted">(7/8/9)</span></div>
+        <div class="help">Sim se aparece qualquer um: agrupa por grupo trófico ou dieta · usa atributos funcionais · calcula diversidade funcional · mede uma função (herbivoria, mordidas, excreção, bioerosão, produtividade) · discute o papel funcional das espécies. Uma menção basta.</div>
         ${choiceRow("functional", YNU, draft.functional)}
+        <div class="question">3. Formas que aparecem <span class="muted">(todas; nenhuma marcada = nenhuma)</span></div>
+        <div class="checks">${SCREEN_FORMS.map(([v, l]) =>
+          `<label><input type="checkbox" data-form="${v}"${draft.forms.includes(v) ? " checked" : ""}> ${l}</label>`).join("")}</div>
+        <div class="question">Inclusão calculada: <b>${inc}</b> <span class="muted small">(região que conta + funcional = sim)</span></div>
         <div class="question">Observações <span class="muted">(opcional)</span></div>
         <textarea id="s-notes" rows="2">${esc(draft.notes)}</textarea>
       </div>
@@ -202,11 +218,12 @@
   function saveScreening() {
     draft.notes = $("#s-notes") ? $("#s-notes").value : draft.notes;
     const missing = [];
-    if (!draft.wa) missing.push("Atlântico Ocidental");
+    if (!draft.regions.length) missing.push("região (ou \"não informado\")");
     if (!draft.functional) missing.push("abordagem funcional");
     if (missing.length) { toast("Falta responder: " + missing.join(", ") + ". Nada foi gravado.", true); return false; }
-    answers.screening[draft.id] = { wa: draft.wa, functional: draft.functional, forms: draft.forms,
-                                    notes: draft.notes, at: new Date().toISOString() };
+    answers.screening[draft.id] = { regions: draft.regions, functional: draft.functional, forms: draft.forms,
+                                    include: revIncludes(draft) ? 1 : 0, notes: draft.notes,
+                                    at: new Date().toISOString() };
     persist();
     toast("Gravado.");
     return true;
@@ -441,20 +458,35 @@
 
   // --- agreement
   function decodeModel() { return JSON.parse(atob(DATA.model_b64)); }
+  // agreement on each screening field: WA yes/no, functional, each functional form
+  function fieldAgreement(model) {
+    const items = DATA.screening.filter((it) => answers.screening[it.id]);
+    const row = (label, fn) => {
+      const same = items.filter((it) => fn(answers.screening[it.id], model[it.id])).length;
+      return `<tr><td>${label}</td><td class="num">${same}/${items.length}</td><td class="num">${pct(same / items.length)}</td></tr>`;
+    };
+    const hasWA = (regs) => (regs || []).some((r) => WA.has(r));
+    const rows = [
+      row("Atlântico Ocidental (alguma região que conta)", (a, m) => hasWA(a.regions) === hasWA(m.regions)),
+      row("Funcional (sim / não / incerto)", (a, m) => a.functional === m.functional),
+      ...SCREEN_FORMS.map(([v, l]) => row(`Forma: ${l}`, (a, m) => (a.forms || []).includes(v) === (m.forms || []).includes(v))),
+    ];
+    return `<table><tr><th>campo</th><th class="num">iguais</th><th class="num">%</th></tr>${rows.join("")}</table>`;
+  }
   const pct = (x) => (x === null || isNaN(x)) ? "—" : (100 * x).toFixed(1) + "%";
   function renderAgreement() {
     const c = counts();
     let screening;
     if (c.s < DATA.screening.length) {
       screening = `<p>Você respondeu <b>${c.s} de ${DATA.screening.length}</b> abstracts. A concordância com o modelo
-        aparece quando os 100 estiverem respondidos, para a triagem continuar cega.</p>`;
+        aparece quando todos estiverem respondidos, para a triagem continuar cega.</p>`;
     } else {
       const model = decodeModel();
       let a = 0, b = 0, cc = 0, d = 0;
       const disagree = [];
       DATA.screening.forEach((it) => {
         const s = answers.screening[it.id];
-        const rev = s.wa === "yes" && s.functional === "yes" ? 1 : 0;
+        const rev = revIncludes(s) ? 1 : 0;
         const mod = model[it.id].include;
         if (rev && mod) a++; else if (rev && !mod) b++; else if (!rev && mod) cc++; else d++;
         if (rev !== mod) disagree.push({ it, s, m: model[it.id], rev, mod });
@@ -472,10 +504,13 @@
         <table><tr><th></th><th class="num">modelo inclui</th><th class="num">modelo exclui</th></tr>
           <tr><th>você inclui</th><td class="num">${a}</td><td class="num">${b}</td></tr>
           <tr><th>você exclui</th><td class="num">${cc}</td><td class="num">${d}</td></tr></table>
-        <h3 style="margin-top:14px">Discordâncias (${disagree.length})</h3>
-        <table><tr><th>#</th><th>título</th><th>você (AO / funcional)</th><th>modelo (regiões / funcional)</th></tr>
+        <h3 style="margin-top:14px">Concordância campo a campo</h3>
+        ${fieldAgreement(model)}
+        <h3 style="margin-top:14px">Discordâncias na inclusão (${disagree.length})</h3>
+        <table><tr><th>#</th><th>título</th><th>você (regiões / funcional)</th><th>modelo, maioria das 3 rodadas (regiões / funcional)</th></tr>
         ${disagree.map((x) => `<tr><td>${x.it.n}</td><td>${esc(x.it.title)}</td>
-          <td>${x.s.wa} / ${x.s.functional}</td><td>${esc(x.m.regions.join(", "))} / ${x.m.functional}</td></tr>`).join("")}</table>`;
+          <td>${esc((x.s.regions || []).join(", "))} / ${x.s.functional}</td><td>${esc(x.m.regions.join(", "))} / ${x.m.functional}
+          <span class="muted small">(rodadas: ${x.m.include_runs.join("·")})</span></td></tr>`).join("")}</table>`;
     }
 
     // items differ between papers (levels/traits appear only when "yes"): aggregate by key
@@ -532,6 +567,11 @@
       ui.tab = t.dataset.tab; render(); return;
     }
     if (t.dataset.set) { draft[t.dataset.set] = t.dataset.val; draft.notes = $("#s-notes").value; render(true); return; }
+    if (t.dataset.sreg) {
+      const v = t.dataset.sreg;
+      draft.regions = t.checked ? [...new Set([...draft.regions, v])] : draft.regions.filter((x) => x !== v);
+      draft.notes = $("#s-notes").value; render(true); return;
+    }
     if (t.dataset.form) {
       const v = t.dataset.form;
       draft.forms = t.checked ? [...new Set([...draft.forms, v])] : draft.forms.filter((x) => x !== v);
@@ -668,8 +708,7 @@
       ev.preventDefault(); navigate(prefix === "p" ? "p-next" : prefix + "-save"); return;
     }
     if (ui.tab === "screening" && !typing && !ev.ctrlKey && !ev.altKey && !ev.metaKey) {
-      const map = { "1": ["wa", "yes"], "2": ["wa", "no"], "3": ["wa", "unclear"],
-                    "7": ["functional", "yes"], "8": ["functional", "no"], "9": ["functional", "unclear"] };
+      const map = { "7": ["functional", "yes"], "8": ["functional", "no"], "9": ["functional", "unclear"] };
       if (map[ev.key]) { draft[map[ev.key][0]] = map[ev.key][1]; draft.notes = $("#s-notes").value; render(true); }
     }
   });

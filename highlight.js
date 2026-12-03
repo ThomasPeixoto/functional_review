@@ -22,13 +22,14 @@
         "st\\.? peter and st\\.? paul", "saint peter and saint paul", "s[aã]o pedro e s[aã]o paulo", "trindade",
         "martin vaz", "vit[oó]ria-trindade", "bahia", "pernambuco", "para[ií]ba", "rio grande do norte", "cear[aá]",
         "alagoas", "esp[ií]rito santo", "rio de janeiro", "arraial do cabo", "s[aã]o paulo", "santa catarina",
-        "arvoredo", "amazon reef", "uruguay\\w*", "argentin\\w*",
+        "arvoredo", "amazon reef", "florida", "florida keys", "bermuda", "brazilian province", "greater caribbean", "north carolina", "south carolina", "us east coast",
+        "tropical western atlantic",
       ],
     },
     {
       id: "out", label: "Fora da área",
       terms: [
-        "florida", "florida keys", "bermuda", "north carolina", "south carolina", "us east coast",
+        "uruguay\\w*", "argentin\\w*",
         "pacific", "indo-pacific", "indo-west pacific", "eastern pacific", "tropical eastern pacific", "great barrier reef",
         "australia\\w*", "red sea", "mediterranean", "indian ocean", "philippine\\w*", "indonesia\\w*", "coral triangle",
         "hawai[i']?\\w*", "moorea", "french polynesia", "polynesia\\w*", "fiji", "japan\\w*", "okinawa", "maldiv\\w*",
