@@ -16,15 +16,16 @@
       .forEach((k) => localStorage.removeItem(k));
   } catch (e) { /* storage blocked: nothing to clean */ }
   const REVIEWERS_KEY = "revfd-validation::reviewers";
+  // screening options in English, as the model receives them (user, 03/12)
   const SCREEN_FORMS = [
-    ["trophic_group_or_diet", "grupo trófico / dieta"],
-    ["functional_traits", "atributos funcionais"],
-    ["functional_diversity_metric", "métrica de diversidade funcional"],
-    ["function_measured_per_se", "função medida per se"],
-    ["functional_role_mentioned", "papel funcional discutido"],
-    ["redundancy_or_vulnerability", "redundância / vulnerabilidade"],
+    ["trophic_group_or_diet", "Trophic group or diet"],
+    ["functional_traits", "Functional traits"],
+    ["functional_diversity_metric", "Functional diversity metric"],
+    ["function_measured_per_se", "Function measured per se"],
+    ["functional_role_mentioned", "Functional role mentioned"],
+    ["redundancy_or_vulnerability", "Redundancy or vulnerability"],
   ];
-  const YNU = [["yes", "sim"], ["no", "não"], ["unclear", "incerto"]];
+  const YNU = [["yes", "yes"], ["no", "no"], ["unclear", "unclear"]];
   // Structured verdicts: "incorrect" always asks for a structured correction, never free text,
   // so answers from different reviewers can be compared.
   const VERDICTS = [["correct", "correto"], ["incorrect", "incorreto"], ["cant_tell", "não dá para saber"]];
