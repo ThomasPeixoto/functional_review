@@ -7,6 +7,14 @@
 
   const DATA = window.VALIDATION_DATA;
   const STORE_PREFIX = "revfd-validation::" + DATA.version + "::";
+  // answers saved by earlier versions of the app are discarded (user, 03/12): every reviewer
+  // starts again on the current items. The reviewer list and the colour preference stay.
+  try {
+    Object.keys(localStorage)
+      .filter((k) => k.startsWith("revfd-validation::") && !k.startsWith(STORE_PREFIX)
+        && k !== "revfd-validation::reviewers" && k !== "revfd-validation::hl-off")
+      .forEach((k) => localStorage.removeItem(k));
+  } catch (e) { /* storage blocked: nothing to clean */ }
   const REVIEWERS_KEY = "revfd-validation::reviewers";
   const SCREEN_FORMS = [
     ["trophic_group_or_diet", "grupo trófico / dieta"],
