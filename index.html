@@ -2,81 +2,25 @@
 <html lang="pt-BR">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Cache-Control" content="no-cache">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Validação RevFD</title>
-  <link rel="stylesheet" href="style.css?v=v5-202612031331">
+  <title>Revisão dos métodos</title>
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <header class="topbar">
-    <div class="brand">
-      <strong>Validação do piloto</strong>
-      <span class="muted">Abordagem funcional · peixes recifais · Atlântico Ocidental</span>
-    </div>
-    <nav class="tabs" id="tabs">
-      <button data-tab="screening">Triagem cega <span class="count" id="c-screening"></span></button>
-      <button data-tab="extraction">Extração <span class="count" id="c-extraction"></span></button>
-      <button data-tab="relationships">Relações <span class="count" id="c-relationships"></span></button>
-      <button data-tab="agreement">Concordância</button>
-    </nav>
+  <header class="top">
+    <strong>Revisão da extração de métodos</strong>
+    <nav id="groups"></nav>
     <div class="actions">
-      <span class="reviewer" id="reviewer-chip"></span>
-      <button class="ghost" id="btn-guide">Guia</button>
+      <button class="ghost" id="who" title="Trocar o nome do revisor"></button>
+      <button class="ghost" id="btn-unseen" title="Mostrar ou esconder o que o agente de métodos não recebeu">Texto não enviado: visível</button>
       <button class="ghost" id="btn-import">Importar</button>
       <button id="btn-export">Exportar respostas</button>
-      <input type="file" id="file-import" accept="application/json" hidden>
+      <input type="file" id="file" accept="application/json" hidden>
     </div>
-    <div class="legend" id="legend" aria-label="Cores dos termos"></div>
   </header>
-
   <main id="view"></main>
-
-  <div class="toast" id="toast" role="status" aria-live="polite"></div>
-
-  <dialog id="login">
-    <form method="dialog" id="login-form">
-      <h2>Quem está validando?</h2>
-      <p class="muted">As respostas ficam salvas neste navegador, separadas por nome. Ao terminar, use
-        <b>Exportar respostas</b> e envie o arquivo .json.</p>
-      <label for="login-select">Revisor já registrado neste navegador</label>
-      <select id="login-select"></select>
-      <label for="login-name">ou um nome novo</label>
-      <input id="login-name" type="text" placeholder="ex.: Thomas" autocomplete="off">
-      <div class="row-end"><button type="submit" id="login-ok">Entrar</button></div>
-    </form>
-  </dialog>
-
-  <dialog id="guide">
-    <form method="dialog">
-      <h2>Guia</h2>
-      <ol>
-        <li><b>Triagem cega primeiro.</b> Leia título e abstract e responda como o modelo responde, sem consultar as outras abas: (1) <b>onde</b> os dados foram coletados, marcando as mesmas categorias de região que o modelo usa; (2) se há <b>abordagem funcional</b> (sim/não/incerto); (3) quais <b>formas</b> aparecem. O app calcula a inclusão pela mesma regra do modelo (região que conta + funcional = sim). As respostas do modelo ficam escondidas até você terminar.
-          <ul>
-            <li><b>Contam:</b> Caribe, Golfo do México, Flórida e Bermudas, costa leste dos EUA, Guianas, Brasil (costa e ilhas), estudo global que inclui o Atlântico Ocidental. "Brazilian Province", "Greater Caribbean" e afins contam. <b>Não contam:</b> Uruguai/Argentina e as demais regiões.</li>
-            <li><b>Funcional:</b> qualquer abordagem, da mais ampla à mais restrita; uma menção basta. Ver o "Guia de triagem de abstracts".</li>
-          </ul>
-        </li>
-        <li><b>Extração:</b> abra o artigo pelo DOI e confira cada item. Comece pela <b>rodada 1</b> (15 artigos).
-          <b>correto</b> · <b>incorreto</b> · <b>não dá para saber</b> (o artigo não permite decidir). Cada valor vem com o trecho que o modelo citou; "sem trecho" é suspeito.
-          <ul>
-            <li><b>Níveis funcionais:</b> aparecem sempre, com a resposta do modelo (sim/não). O nível 0 (só cita o papel funcional) aparece só quando não há nenhum outro nível nem atributo. Incorreto em "sim" = não está no artigo; incorreto em "não" = o artigo tem o nível.
-              Num nível "sim" correto, cada item citado (grupo trófico, métrica, processo…) tem o seu próprio veredito.</li>
-            <li><b>Atributos</b> aparecem só quando o modelo disse "sim" (incorreto = não está no artigo). No fim, <b>faltou algum atributo?</b> lista os que o modelo disse "não": marque os que o artigo usa.</li>
-            <li>Uma categoria: escolha a correta (borda tracejada = resposta do modelo). Várias categorias: ajuste as caixas. Número: digite o certo.</li>
-            <li>O achado principal aparece só como contexto e não é validado.</li>
-          </ul>
-          A observação é opcional e não entra nas contas.</li>
-        <li><b>Relações</b> (só respostas funcionais): confira contra o trecho e o artigo. Em <b>incorreto</b>, marque quais partes estão erradas e, nas categóricas (categoria do preditor, nível da resposta, direção, significância, escala, espécies, dados para metanálise), escolha o valor certo.</li>
-      </ol>
-      <p><b>Atalhos:</b> <kbd>Ctrl</kbd>+<kbd>←</kbd>/<kbd>→</kbd> navega · <kbd>Ctrl</kbd>+<kbd>Enter</kbd> salva e avança ·
-        na triagem, <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> = Atlântico Ocidental sim/não/incerto e <kbd>7</kbd><kbd>8</kbd><kbd>9</kbd> = funcional sim/não/incerto.</p>
-      <p class="muted">Nada sai deste navegador até você exportar. Limpar os dados do navegador apaga as respostas não exportadas.</p>
-      <div class="row-end"><button>Fechar</button></div>
-    </form>
-  </dialog>
-
-  <script src="data.js?v=v5-202612031331"></script>
-  <script src="highlight.js?v=v5-202612031331"></script>
-  <script src="app.js?v=v5-202612031331"></script>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <script src="data.js"></script>
+  <script src="app.js"></script>
 </body>
 </html>
