@@ -228,7 +228,9 @@ window.startReviewApp = () => {
   }
 
   // ---------- summary ----------
-  const FAMILY = (k) => k.startsWith("lv:") ? "Níveis marcados (cada um)" : k.startsWith("tr:") || k.startsWith("tro:") ? "Traços marcados (cada um)" : null;
+  const FAMILY = (k) => k.startsWith("reg:") ? "Regiões (cada uma)" : k.startsWith("loc:") ? "Localidades (cada uma)"
+    : k.startsWith("lvi:") ? "Itens dos níveis (cada um)" : k.startsWith("lv:") ? "Níveis marcados (cada um)"
+    : k.startsWith("tr:") || k.startsWith("tro:") ? "Traços marcados (cada um)" : null;
   function summary() {
     const rows = new Map(), conf = [];
     let gateN = 0, gateOk = 0, papersDone = 0;
