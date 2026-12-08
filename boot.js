@@ -6,20 +6,17 @@
   const get = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   const set = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} };
 
-  // ---------- theme: auto (system) / light / dark ----------
-  const LABEL = { auto: "Tema: automático", light: "Tema: claro", dark: "Tema: escuro" };
-  const applyTheme = (t) => {
-    if (t === "auto") document.documentElement.removeAttribute("data-theme");
-    else document.documentElement.setAttribute("data-theme", t);
+  // ---------- theme: follows the system until the button is used, then light <-> dark ----------
+  const sysDark = () => window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches;
+  const current = () => { const v = get(THEME); return v === "light" || v === "dark" ? v : (sysDark() ? "dark" : "light"); };
+  const applyTheme = () => {
+    const t = current();
+    document.documentElement.setAttribute("data-theme", t);
     const b = document.getElementById("btn-theme");
-    if (b) b.textContent = LABEL[t];
+    if (b) { b.textContent = t === "dark" ? "Tema: escuro" : "Tema: claro"; b.title = "Trocar para o tema " + (t === "dark" ? "claro" : "escuro"); }
   };
-  let theme = get(THEME) || "auto";
-  applyTheme(theme);
-  document.getElementById("btn-theme").onclick = () => {
-    theme = { auto: "light", light: "dark", dark: "auto" }[theme];
-    set(THEME, theme); applyTheme(theme);
-  };
+  applyTheme();
+  document.getElementById("btn-theme").onclick = () => { set(THEME, current() === "dark" ? "light" : "dark"); applyTheme(); };
 
   if (window.REVIEW_DATA) { window.startReviewApp(); return; }
 
