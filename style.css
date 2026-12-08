@@ -13,6 +13,7 @@
 * { box-sizing: border-box; }
 html, body { height: 100%; }
 body { margin: 0; font: 14px/1.45 system-ui, sans-serif; background: var(--bg); color: var(--ink); display: flex; flex-direction: column; }
+a { color: var(--accent); }
 button { font: inherit; cursor: pointer; border-radius: 6px; border: 1px solid var(--accent); background: var(--accent); color: #fff; padding: 4px 10px; }
 button.ghost { background: none; color: var(--ink); border-color: var(--line); }
 .top { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; padding: 8px 14px; background: var(--panel); border-bottom: 1px solid var(--line); }
@@ -79,6 +80,10 @@ body.hide-unseen .unseen { display: none; }
 #toast.on { opacity: .92; }
 
 @media (max-width: 820px) {
+  .top { gap: 6px; padding: 6px 10px; }
+  .top > strong { width: 100%; }
+  .top nav { flex-wrap: nowrap; overflow-x: auto; }
+  .top nav button { white-space: nowrap; }
   main { flex-direction: column; }
   .side { width: auto; max-height: 55vh; border-right: 0; border-bottom: 1px solid var(--line); }
   .text { padding: 12px 16px; }
