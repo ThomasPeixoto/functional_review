@@ -111,7 +111,7 @@ window.startReviewApp = () => {
     const el = document.createElement("div");
     el.className = "item " + ({ ok: "ok", wrong: "bad", unk: "unk" }[r.v] || "");
     const missed = it.k.endsWith("_missed");
-    el.innerHTML = `<div class="lab">${esc(it.label)}</div><div class="model">${esc(it.model)}</div>`;
+    el.innerHTML = `<div class="lab">${esc(it.label)}${infoTip(it)}</div><div class="model">${esc(it.model)}</div>`;
     it.ev.forEach((e) => {
       const q = document.createElement("span");
       const off = e.a === "-";  // public version: the quote is in the full text, which is not shipped
@@ -165,6 +165,33 @@ window.startReviewApp = () => {
     }
     return el;
   }
+
+  // "i" next to the label: hovering (or focusing) it lists every option the model had for this field
+  function infoTip(it) {
+    if (!it.info || !it.info.length) return "";
+    const chosen = new Set([].concat(it.mv ?? []).filter(Boolean));
+    if (it.k.startsWith("lv:")) chosen.add(it.k.slice(3));
+    if (it.k.startsWith("tr:")) chosen.add(it.k.slice(3));
+    if (it.k.startsWith("tro:")) chosen.add("other_traits");
+    const li = it.info.map(([v, lab]) => `<li class="${chosen.has(v) ? "pick" : ""}">${esc(lab)}</li>`).join("");
+    return ` <span class="info" tabindex="0" aria-label="opções do modelo">i<span class="tip" role="tooltip">` +
+      `<b>Opções que o modelo tinha</b>${it.info_note ? `<p>${esc(it.info_note)}</p>` : ""}<ul>${li}</ul>` +
+      `${chosen.size ? `<p class="leg">em destaque: a escolha do modelo</p>` : ""}</span></span>`;
+  }
+
+  // the tip is position:fixed (the side column scrolls and would clip it): place it next to the icon, inside the window
+  function placeTip(e) {
+    const info = e.target.closest && e.target.closest(".info");
+    if (!info) return;
+    const tip = info.querySelector(".tip"), r = info.getBoundingClientRect();
+    const w = Math.min(320, window.innerWidth - 16);
+    tip.style.width = w + "px";
+    tip.style.left = Math.max(8, Math.min(r.left - 10, window.innerWidth - w - 8)) + "px";
+    const h = Math.min(360, tip.scrollHeight || 360);
+    tip.style.top = (r.bottom + 2 + h > window.innerHeight ? Math.max(8, r.top - 2 - h) : r.bottom + 2) + "px";
+  }
+  document.addEventListener("mouseover", placeTip);
+  document.addEventListener("focusin", placeTip);
 
   function refreshNav() {
     const g = D.groups[ui.g];
