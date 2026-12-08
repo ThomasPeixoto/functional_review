@@ -1,6 +1,6 @@
 /* Local reader for reviewing the METHODS extraction (built by scripts/15_build_methods_review.py).
  * Answers live in localStorage of this browser; export/import as JSON. No server. */
-(() => {
+window.startReviewApp = () => {
   const D = window.REVIEW_DATA;
   const KEY = "revfd_metodos_review_v1", UI = "revfd_metodos_ui_v1";
   const $ = (s, r = document) => r.querySelector(s);
@@ -271,4 +271,4 @@
   }
   render();
   if (!ui.name) askName();
-})();
+};

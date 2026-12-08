@@ -11,6 +11,7 @@
     <strong>Revisão da extração de métodos</strong>
     <nav id="groups"></nav>
     <div class="actions">
+      <button class="ghost" id="btn-theme">Tema: automático</button>
       <button class="ghost" id="who" title="Trocar o nome do revisor"></button>
       <button class="ghost" id="btn-unseen" title="Mostrar ou esconder o que o agente de métodos não recebeu">Texto não enviado: visível</button>
       <button class="ghost" id="btn-import">Importar</button>
@@ -20,7 +21,17 @@
   </header>
   <main id="view"></main>
   <div id="toast" role="status" aria-live="polite"></div>
+  <dialog id="lock">
+    <form id="lock-form">
+      <h2>Texto protegido</h2>
+      <p class="sub">O texto completo dos artigos está criptografado. Digite a senha do projeto.</p>
+      <input id="lock-pass" type="password" autocomplete="current-password" placeholder="senha">
+      <label class="rem"><input type="checkbox" id="lock-remember" checked> lembrar neste navegador</label>
+      <div class="row"><span id="lock-msg" class="sub"></span><button type="submit">Abrir</button></div>
+    </form>
+  </dialog>
   <script src="data.js"></script>
   <script src="app.js"></script>
+  <script src="boot.js"></script>
 </body>
 </html>
