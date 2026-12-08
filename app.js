@@ -40,6 +40,7 @@ window.startReviewApp = () => {
     s.textContent = "Resumo";
     s.onclick = () => { ui.g = -1; saveUi(); render(); };
     nav.appendChild(s);
+    legend();
     $("#btn-unseen").hidden = !!D.public;
     $("#who").textContent = ui.name ? "Revisor: " + ui.name : "";
     $("#btn-unseen").textContent = ui.hide ? "Texto não enviado: oculto" : "Texto não enviado: visível";
@@ -52,17 +53,17 @@ window.startReviewApp = () => {
     const view = $("#view");
     view.innerHTML = `<section class="side"></section><article class="text">${p.html}</article>`;
     const side = $(".side", view);
+    if (window.HL) window.HL.apply($(".text", view));
 
+    // one plain selector (user, 08/12: no row of 60 buttons)
     const nav = document.createElement("div");
     nav.className = "papers";
-    g.ids.forEach((id, i) => {
-      const b = document.createElement("button");
-      b.textContent = i + 1;
-      b.title = D.papers[id].title;
-      b.className = [status(id), i === ui.p ? "on" : ""].join(" ");
-      b.onclick = () => { ui.p = i; saveUi(); render(); };
-      nav.appendChild(b);
-    });
+    const mark = { done: "✓ ", part: "… " };
+    nav.innerHTML = `<button class="ghost" data-d="-1" title="anterior (Ctrl+←)">←</button><select aria-label="Artigo">${
+      g.ids.map((id, i) => `<option value="${i}" ${i === ui.p ? "selected" : ""}>${mark[status(id)] || ""}${i + 1} · ${esc(D.papers[id].title.slice(0, 70))}</option>`).join("")
+    }</select><button class="ghost" data-d="1" title="próximo (Ctrl+→)">→</button>`;
+    $("select", nav).onchange = (e) => { ui.p = +e.target.value; saveUi(); render(); };
+    nav.querySelectorAll("[data-d]").forEach((b) => (b.onclick = () => move(+b.dataset.d)));
     side.appendChild(nav);
 
     const pool = p.group === "include" ? "selecionado" : "ambíguo";
@@ -193,11 +194,27 @@ window.startReviewApp = () => {
   document.addEventListener("mouseover", placeTip);
   document.addEventListener("focusin", placeTip);
 
+  // colour legend: click a group to switch its colour off/on (remembered in this browser)
+  const HL_OFF = "revfd_metodos_hl_off";
+  const hlOff = new Set(load(HL_OFF, []));
+  function legend() {
+    const L = $("#legend");
+    if (!L || !window.HL) return;
+    window.HL.GROUPS.forEach((g) => document.body.classList.toggle("hl-off-" + g.id, hlOff.has(g.id)));
+    L.innerHTML = `<span class="sub">Cores:</span>` + window.HL.GROUPS.map((g) =>
+      `<button type="button" class="chip${hlOff.has(g.id) ? " off" : ""}" data-hl="${g.id}" title="ligar/desligar">` +
+      `<span class="hl hl-${g.id}">${esc(g.label)}</span></button>`).join("");
+    L.onclick = (ev) => {
+      const b = ev.target.closest("[data-hl]");
+      if (!b) return;
+      hlOff.has(b.dataset.hl) ? hlOff.delete(b.dataset.hl) : hlOff.add(b.dataset.hl);
+      store(HL_OFF, [...hlOff]); legend();
+    };
+  }
+
   function refreshNav() {
-    const g = D.groups[ui.g];
-    document.querySelectorAll(".papers button").forEach((b, i) => {
-      b.className = [status(g.ids[i]), i === ui.p ? "on" : ""].join(" ");
-    });
+    const g = D.groups[ui.g], o = document.querySelector(".papers option:checked");
+    if (o) o.textContent = ({ done: "✓ ", part: "… " }[status(g.ids[ui.p])] || "") + (ui.p + 1) + " · " + D.papers[g.ids[ui.p]].title.slice(0, 70);
   }
 
   function jump(id) {
