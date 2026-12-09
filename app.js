@@ -228,7 +228,11 @@ window.startReviewApp = () => {
   }
 
   // ---------- summary ----------
-  const FAMILY = (k) => k.startsWith("reg:") ? "Regiões (cada uma)" : k.startsWith("loc:") ? "Localidades (cada uma)"
+  const FAM2 = { "smp:": "Métodos de amostragem (cada um)", "pred:": "Preditores ecológicos (cada um)",
+    "hist:": "Variáveis históricas (cada uma)", "hab:": "Habitats (cada um)", "prov:": "Províncias (cada uma)",
+    "coord:": "Coordenadas (cada uma)", "fq:": "Perguntas funcionais (cada uma)" };
+  const FAMILY = (k) => Object.keys(FAM2).find((p) => k.startsWith(p)) ? FAM2[Object.keys(FAM2).find((p) => k.startsWith(p))]
+    : k.startsWith("reg:") ? "Regiões (cada uma)" : k.startsWith("loc:") ? "Localidades (cada uma)"
     : k.startsWith("lvi:") ? "Itens dos níveis (cada um)" : k.startsWith("lv:") ? "Níveis marcados (cada um)"
     : k.startsWith("tr:") || k.startsWith("tro:") ? "Traços marcados (cada um)" : null;
   function summary() {
